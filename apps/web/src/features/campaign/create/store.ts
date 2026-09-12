@@ -18,7 +18,9 @@ type CreateCampaignValuesStore = {
   setLocation: (value: LocationSchemaType) => void
   setOutline: (value: OutlineSchemaType) => void
   setStory: (value: StorySchemaType) => void
-  getIsValuesFilled: (onMissing?: (message: string) => void) => boolean
+  getIsValuesFilled: (params?: {
+    onMissing?: (message: string) => void
+  }) => boolean
   getCompoundValue: () => Partial<
     LocationSchemaType &
       ImageSchemaType &
@@ -26,6 +28,7 @@ type CreateCampaignValuesStore = {
       StorySchemaType &
       GoalSchemaType
   >
+  reset: () => void
 }
 
 const useCreateCampaignValuesStore = create<CreateCampaignValuesStore>()(
@@ -47,7 +50,7 @@ const useCreateCampaignValuesStore = create<CreateCampaignValuesStore>()(
       ...get().story,
       ...get().goal,
     }),
-    getIsValuesFilled: (onMissing) => {
+    getIsValuesFilled: ({ onMissing } = {}) => {
       const values = get()
       const emptyValues = Object.entries(values)
         .filter(([, value]) => value == null)
@@ -61,6 +64,14 @@ const useCreateCampaignValuesStore = create<CreateCampaignValuesStore>()(
 
       return isValuesFilled
     },
+    reset: () =>
+      set({
+        goal: null,
+        image: null,
+        location: null,
+        outline: null,
+        story: null,
+      }),
   })
 )
 

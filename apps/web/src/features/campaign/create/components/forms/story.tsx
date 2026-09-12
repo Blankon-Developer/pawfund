@@ -15,7 +15,7 @@ import { storySchema, StorySchemaType } from "../../schema"
 import { useCreateCampaignValuesStore } from "../../store"
 
 const minValues = 100
-const maxValues = 1500
+const maxValues = 5000
 
 function CampaignStoryForm({ className }: { className?: string }) {
   const form = useHookForm({
@@ -58,9 +58,9 @@ function CampaignStoryForm({ className }: { className?: string }) {
             />
             <div className="flex justify-between gap-2">
               {!!fieldState.error && <FieldError errors={[fieldState.error]} />}
-              <FieldDescription className="ml-auto text-xs">
+              {/*<FieldDescription className="ml-auto text-xs">
                 {field.value.length}/{maxValues}
-              </FieldDescription>
+              </FieldDescription>*/}
             </div>
           </Field>
         )}

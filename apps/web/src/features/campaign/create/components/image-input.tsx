@@ -40,7 +40,7 @@ function ImageInput({
   ] = useFileUpload({
     maxFiles: 1,
     maxSize,
-    accept: "image/png, image/jpeg, image/jpg",
+    accept: "image/jpeg, image/png, image/webp",
     multiple: false,
     onFilesChange: (files) => {
       onFileChange?.(files[0] || null)

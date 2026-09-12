@@ -3,13 +3,14 @@ type FundraiserCampaignDeployStatus =
   "pending" | "submitted" | "deployed" | "failed"
 
 type FundraiserCampaignDetailData = {
+  id: string
   title: string
   shortDescription: string
   story: string
   goalAmount: number
   raisedAmount: number
   donorCount: number
-  contractAddress: string
+  contractAddress: string | null
   endAt: string
   createdAt: string
   imageUrl?: string | null
