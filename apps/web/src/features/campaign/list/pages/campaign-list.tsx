@@ -20,6 +20,14 @@ import { CampaignCard, useGetCampaigns } from "@/features/campaign"
 
 import { CampaignsSort } from "../components/campaigns-sort"
 import { searchParamsSchema } from "../schema"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/shadcn-ui/empty"
+import { StackedCardsIllustration } from "@/assets/stacked-cards-illustration"
 
 function CampaignListPage() {
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -116,24 +124,43 @@ function CampaignListPage() {
         <CampaignsSort.Items />
       </CampaignsSort>
 
-      <div className="mt-4 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
+      <div
+        hidden={isCampaignsEmpty && !campaignsLoading}
+        className="mt-4 grid min-h-20 w-full grid-cols-1 gap-4 bg-red-50 sm:grid-cols-2 md:grid-cols-4"
+      >
         {campaignsLoading &&
           Array.from({ length: 12 }).map((_, idx) => (
             <Skeleton key={idx} className="h-80 w-full max-w-xl rounded-2xl" />
           ))}
 
-        {!campaignsLoading &&
-          data?.campaigns?.map((campaign) => (
-            <Link
-              key={campaign.id}
-              href={`/campaign/${campaign.contractAddress}`}
-            >
-              <CampaignCard {...campaign} />
-            </Link>
-          ))}
+        {data?.campaigns?.map((campaign) => (
+          <Link
+            key={campaign.id}
+            href={`/campaign/${campaign.contractAddress}`}
+          >
+            <CampaignCard {...campaign} />
+          </Link>
+        ))}
       </div>
 
+      {isCampaignsEmpty && !campaignsLoading && (
+        <Empty className="border border-dashed border-border mt-6 min-h-[calc(100svh-20rem)]">
+          <EmptyHeader>
+            <EmptyMedia>
+              <StackedCardsIllustration />
+            </EmptyMedia>
+            <EmptyTitle>
+              No campaigns found
+            </EmptyTitle>
+            <EmptyDescription>
+              No campaigns found. Try adjusting your search or filter to find
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+
       <CompoundedPagination
+        disabled={isCampaignsEmpty}
         className="my-6"
         pagination={data?.pagination}
         isLoading={campaignsLoading}
