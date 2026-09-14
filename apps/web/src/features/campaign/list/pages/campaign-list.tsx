@@ -126,7 +126,7 @@ function CampaignListPage() {
 
       <div
         hidden={isCampaignsEmpty && !campaignsLoading}
-        className="mt-4 grid min-h-20 w-full grid-cols-1 gap-4 bg-red-50 sm:grid-cols-2 md:grid-cols-4"
+        className="mt-4 grid min-h-20 w-full grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4"
       >
         {campaignsLoading &&
           Array.from({ length: 12 }).map((_, idx) => (
