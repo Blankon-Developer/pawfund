@@ -1,6 +1,4 @@
-type FundraiserCampaignStatus = "active" | "completed" | "cancelled"
-type FundraiserCampaignDeployStatus =
-  "pending" | "submitted" | "deployed" | "failed"
+type FundraiserCampaignStatus = "pending" | "active" | "completed" | "cancelled" | "failed"
 
 type FundraiserCampaignDetailData = {
   id: string
@@ -17,7 +15,6 @@ type FundraiserCampaignDetailData = {
   country: string
   zipCode: string
   status: FundraiserCampaignStatus
-  deploymentStatus: FundraiserCampaignDeployStatus
 }
 
 type FundariserCampaignItemData = {
@@ -36,7 +33,6 @@ type FundariserCampaignItemData = {
 
 export type {
   FundraiserCampaignStatus,
-  FundraiserCampaignDeployStatus,
   FundraiserCampaignDetailData,
   FundariserCampaignItemData,
 }

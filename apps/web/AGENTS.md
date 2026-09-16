@@ -21,39 +21,6 @@ This repository is the **Next.js 16 frontend** (App Router). It communicates wit
 
 ---
 
-## Documentation Index
-
-| File | Description |
-|---|---|
-| [docs/architecture.md](docs/architecture.md) | Folder structure, feature module pattern, routes, MVP scope |
-| [docs/auth-flow.md](docs/auth-flow.md) | SIWX/SIWE wallet auth, JWT storage, session lifecycle |
-| [docs/web3-stack.md](docs/web3-stack.md) | AppKit, Wagmi, Viem, USDC, smart contract interaction patterns |
-| [docs/api-and-data-fetching.md](docs/api-and-data-fetching.md) | API client, React Query patterns, server vs client fetching, MSW |
-| [docs/state-management.md](docs/state-management.md) | Zustand stores, when to use each, conventions |
-| [docs/ui-components.md](docs/ui-components.md) | shadcn/ui, Tailwind v4, providers, typography, theming |
-| [docs/dev-setup.md](docs/dev-setup.md) | Local setup, env vars, scripts, MSW, adding features |
-
----
-
-## Quick Orientation
-
-| What | Where |
-|---|---|
-| App entry / root layout | [`src/app/layout.tsx`](src/app/layout.tsx) |
-| Home page | [`src/app/page.tsx`](src/app/page.tsx) |
-| Campaigns list page | [`src/app/campaigns/page.tsx`](src/app/campaigns/page.tsx) |
-| Global providers (theme, query, wallet) | [`src/app/_components/provider.tsx`](src/app/_components/provider.tsx) |
-| AppKit / Wagmi setup | [`src/lib/wagmi-adapter.ts`](src/lib/wagmi-adapter.ts) |
-| Auth SIWX config | [`src/lib/siwx-config.ts`](src/lib/siwx-config.ts) |
-| API client | [`src/lib/api-client.ts`](src/lib/api-client.ts) |
-| Environment variables | [`src/lib/env.ts`](src/lib/env.ts) |
-| JWT store | [`src/stores/jwt.store.ts`](src/stores/jwt.store.ts) |
-| USDC balance hook | [`src/hooks/erc20-token-balance.ts`](src/hooks/erc20-token-balance.ts) |
-| Feature: auth | [`src/features/auth/`](src/features/auth/) |
-| Feature: public (campaigns, landing) | [`src/features/public/`](src/features/public/) |
-
----
-
 ## Coding Conventions
 
 > These are **mandatory** rules for all agents working in this repo.
@@ -69,7 +36,7 @@ This repository is the **Next.js 16 frontend** (App Router). It communicates wit
 ### Feature Modules
 - All domain logic lives in `src/features/<feature-name>/`
 - Each feature exports everything through its `index.ts` barrel
-- **Always import from the barrel**, never deep-import: ✅ `@/features/public` ❌ `@/features/public/api/campaigns`
+- **Always import from the barrel**, never deep-import: ✅ `@/features/auth` ❌ `@/features/auth/api/get-auth-me`
 - See [docs/architecture.md](docs/architecture.md) for the full feature structure convention
 
 ### shadcn/ui Components
@@ -88,9 +55,10 @@ This repository is the **Next.js 16 frontend** (App Router). It communicates wit
 - You can use the predefined hook [src/lib/hook-form.ts](src/lib/hook-form.ts)
 
 ### Data Fetching
-- **TanStack Query** for client-side fetching; use `queryConfig` from `@/lib/react-query`
+- **TanStack Query** for client-side fetching; use `queryClient` from `@/lib/react-query`
 - Use `apiClient` from `@/lib/api-client` for all HTTP requests — never raw `fetch`
 - Prefer **Server Components**; add `'use client'` only when you need hooks or browser APIs
+- See [docs/api-and-data-fetching.md](docs/api-and-data-fetching.md)
 
 ### State Management
 - **Zustand** for global cross-component state only

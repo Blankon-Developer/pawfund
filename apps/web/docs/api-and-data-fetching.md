@@ -49,6 +49,7 @@ type ApiClientRequestOptions = {
   next?: NextFetchRequestConfig  // Next.js fetch extensions (revalidate, tags)
   defaultApiErrorToast?: boolean  // Show toast on error (default: false)
   cookie?: string                 // Manual cookie override
+  bearerToken?: string              // Manual Bearer token override
   // ...standard fetch options
 }
 ```
@@ -73,6 +74,8 @@ type ApiResponseType<T> = {
   errors?: Record<string, string[]>  // Only on HTTP 422 validation errors
 }
 ```
+
+> Paginated endpoints return both `res.data` and `res.pagination`. Return them together as `{ campaigns: res.data, pagination: res.pagination }` so the caller has access to both.
 
 ---
 
@@ -126,27 +129,123 @@ Alternatively, Next.js's built-in `error.tsx` convention is also supported — c
 
 ## Writing New API Functions
 
-Place API functions in `src/features/<feature>/api/<name>.ts` and export them from the feature's `index.ts` barrel.
+Place API functions in `src/features/<feature>/_shared/api/<name>.ts` and export them from the feature's `api/index.ts` barrel. Always import from the barrel in hooks, never deep-import the file directly.
 
-### Template
+### Template: GET (public, no auth)
 
 ```ts
-// src/features/<feature>/api/get-my-data.ts
+// src/features/<feature>/_shared/api/get-my-data.ts
 import { apiClient, ApiClientRequestOptions } from '@/lib/api-client'
-import { MyType } from '../types/my.types'
+import { MyType } from '../types'
 
 type GetMyDataParams = {
   id: string
 }
 
-export const getMyData = async (
+const getMyData = async (
   params: GetMyDataParams,
   options?: Omit<ApiClientRequestOptions, 'method'>
 ) => {
   const res = await apiClient.get<MyType>(`/my-endpoint/${params.id}`, options)
   return res.data  // Always extract .data
 }
+
+export { getMyData }
 ```
+
+### Template: GET with query params (paginated list)
+
+When an endpoint supports filtering/pagination, pass `params` as query string via the `params` option:
+
+```ts
+// src/features/campaign/_shared/api/get-campaigns.ts
+import { apiClient, ApiClientRequestOptions } from '@/lib/api-client'
+import { CampaignItemData } from '../types'
+
+type GetCampaignsParams = {
+  search?: string
+  sortBy?: 'newest' | 'oldest' | 'close-to-goal' | 'most-donated'
+  page?: number
+  pageSize?: number
+}
+
+const getCampaigns = async (
+  params?: GetCampaignsParams,
+  options?: Omit<ApiClientRequestOptions, 'method' | 'params'>
+) => {
+  const res = await apiClient.get<CampaignItemData[]>('/campaigns', {
+    ...options,
+    params,
+  })
+  // Return both data and pagination for list endpoints
+  return { campaigns: res.data, pagination: res.pagination }
+}
+
+export { getCampaigns }
+```
+
+### Template: POST with multi-step logic
+
+For mutations that require pre-processing (e.g., uploading a file before creating a resource), compose helper functions inside the same file:
+
+```ts
+// src/features/campaign/_shared/api/create-campaign.ts
+import { apiClient, ApiClientRequestOptions } from '@/lib/api-client'
+import { FundraiserCampaignDetailData } from '../types'
+
+// Step 1: get a pre-signed URL for file upload
+async function getPresignImage(params: { contentType: string; size: number }) {
+  const res = await apiClient.post<{ objectKey: string; url: string }>(
+    '/uploads/campaign-image/presign',
+    params
+  )
+  return res.data
+}
+
+// Step 2: upload the file directly to object storage (raw fetch — presigned URL is external)
+async function uploadImage(image: File) {
+  const { objectKey, url: presignUrl } = await getPresignImage({
+    contentType: image.type,
+    size: image.size,
+  })
+
+  await fetch(presignUrl, {
+    method: 'PUT',
+    body: image,
+    headers: { 'Content-Type': image.type },
+  }).then((res) => {
+    if (!res.ok) throw new Error('Failed to upload image')
+  })
+
+  return { objectKey }
+}
+
+// Step 3: create campaign, referencing the uploaded image key
+async function createCampaign(
+  params: { title: string; image: File; /* ...other fields */ },
+  options?: Omit<ApiClientRequestOptions, 'method' | 'body'>
+) {
+  const { image, ...body } = params
+  const { objectKey: imageObjectKey } = await uploadImage(image)
+
+  const res = await apiClient.post<FundraiserCampaignDetailData>(
+    '/fundraiser/campaigns',
+    { ...body, imageObjectKey },
+    {
+      ...options,
+      headers: {
+        ...options?.headers,
+        'Idempotency-Key': crypto.randomUUID(), // prevent duplicate submissions
+      },
+    }
+  )
+  return res.data
+}
+
+export { createCampaign }
+```
+
+> Use `crypto.randomUUID()` as an `Idempotency-Key` header on POST/PUT requests that must not be submitted twice (e.g., payment or creation endpoints).
 
 ### Authenticated Requests
 
@@ -172,10 +271,13 @@ The token is available from:
 | `GET` | `/auth/message?address={addr}` | Get signing challenge | No |
 | `POST` | `/auth/verify` | Verify signature, get JWT | No |
 | `GET` | `/auth/me` | Get current user data | Yes (Bearer) |
-| `GET` | `/campaigns` | List all campaigns | No |
+| `GET` | `/campaigns` | List all campaigns (filterable, paginated) | No |
 | `GET` | `/campaigns/{address}` | Get campaign by contract address | No |
+| `GET` | `/fundraiser/campaigns` | List authenticated user's campaigns | Yes |
+| `POST` | `/fundraiser/campaigns` | Create a new campaign | Yes |
+| `POST` | `/uploads/campaign-image/presign` | Get pre-signed URL for campaign image upload | Yes |
 
-> More endpoints will be added as features are built (campaign creation, donations, withdrawal, profile, etc.).
+> More endpoints will be added as features are built (donations, withdrawal, profile, etc.).
 
 ---
 
@@ -198,6 +300,28 @@ const queryConfig = {
 }
 ```
 
+### Query Key Helpers
+
+Always use the provided query key factories instead of plain arrays. This ensures correct cache scoping and invalidation:
+
+```ts
+import { publicQueryKey, authedQueryKey } from '@/lib/react-query'
+
+// For public (unauthenticated) queries
+publicQueryKey(['get-campaigns'])
+// → ['public', 'get-campaigns']
+
+publicQueryKey(['get-campaigns', params])
+// → ['public', 'get-campaigns', { search: '...', page: 1 }]
+
+// For authenticated queries (user-specific data)
+authedQueryKey(['get-my-campaigns'])
+// → ['authed', 'get-my-campaigns']
+```
+
+Use `publicQueryKey` for data accessible without login (e.g., campaign listings, campaign detail).
+Use `authedQueryKey` for user-specific data (e.g., my campaigns, profile).
+
 ### Type Helpers
 
 ```ts
@@ -207,63 +331,220 @@ import { ApiFnReturnType, QueryConfig, MutationConfig } from '@/lib/react-query'
 type MyDataType = ApiFnReturnType<typeof getMyData>
 
 // Omit queryKey + queryFn from queryOptions (for passing custom options)
-type MyQueryConfig = QueryConfig<typeof getMyDataQueryOptions>
+type MyQueryConfig = QueryConfig<typeof getQueryOptions>
 
 // Typed mutation options
 type MyMutationConfig = MutationConfig<typeof postMyData>
 ```
 
-### Pattern: Query Hook
+---
 
-Define a `queryOptions` factory and a `useQuery` hook together:
+## Pattern: Query Hook
 
-```ts
-// src/features/<feature>/api/get-my-data.ts
-import { queryOptions, useQuery } from '@tanstack/react-query'
-import { getMyData } from './get-my-data-fn'
-import { QueryConfig } from '@/lib/react-query'
+Place query hooks in `src/features/<feature>/_shared/hooks/use-<name>.ts`.
 
-export const getMyDataQueryOptions = (params: { id: string }) =>
-  queryOptions({
-    queryKey: ['my-data', params.id],
-    queryFn: () => getMyData(params),
-  })
+Each query hook file exports a **single named export** that bundles the hook function and the `getQueryOptions` factory together via `Object.assign`. This lets consumers access `getQueryOptions` for SSR prefetching or cache invalidation without importing a separate symbol.
 
-type UseGetMyDataOptions = {
-  params: { id: string }
-  queryConfig?: QueryConfig<typeof getMyDataQueryOptions>
-}
-
-export const useGetMyData = ({ params, queryConfig }: UseGetMyDataOptions) =>
-  useQuery({
-    ...getMyDataQueryOptions(params),
-    ...queryConfig,
-  })
+```
+useMyHook(params, queryConfig?)     → calls useQuery internally
+useMyHook.getQueryOptions(params)   → returns raw queryOptions (for prefetch / invalidation)
 ```
 
-### Pattern: Mutation Hook
+### Query hook — required params (e.g., fetch by ID)
 
 ```ts
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { MutationConfig } from '@/lib/react-query'
-import { postMyData } from './post-my-data'
+// src/features/<feature>/_shared/hooks/use-get-campaign-detail.ts
+import { publicQueryKey, QueryConfig } from '@/lib/react-query'
+import { queryOptions } from '@tanstack/react-query'
+import { getCampaignDetail } from '../api'
+import { useQuery } from 'wagmi/query'
 
-type UsePostMyDataOptions = {
-  mutationConfig?: MutationConfig<typeof postMyData>
-}
+type GetCampaignDetailParams = Parameters<typeof getCampaignDetail>[0]
 
-export const usePostMyData = ({ mutationConfig }: UsePostMyDataOptions = {}) => {
-  const queryClient = useQueryClient()
+const getQueryOptions = (params: GetCampaignDetailParams) =>
+  queryOptions({
+    queryKey: publicQueryKey(['get-campaign-detail', params]),
+    queryFn: () => getCampaignDetail(params),
+  })
 
-  return useMutation({
-    mutationFn: postMyData,
-    onSuccess: () => {
-      // Invalidate related queries to refetch fresh data
-      queryClient.invalidateQueries({ queryKey: ['my-data'] })
-    },
-    ...mutationConfig,
+const useGetCampaignDetailRoot = (
+  params: GetCampaignDetailParams,
+  queryConfig?: QueryConfig<typeof getQueryOptions>
+) => {
+  return useQuery({
+    ...getQueryOptions(params),
+    ...queryConfig,
   })
 }
+
+export const useGetCampaignDetail = Object.assign(useGetCampaignDetailRoot, {
+  getQueryOptions,
+})
+```
+
+### Query hook — optional params (e.g., filtered list)
+
+When all params are optional, use a destructured options object and make `params` optional. Adjust the query key to omit params when all values are `undefined` (avoids unnecessary cache misses):
+
+```ts
+// src/features/<feature>/_shared/hooks/use-get-campaigns.ts
+import { queryOptions } from '@tanstack/react-query'
+import { getCampaigns } from '../api'
+import { publicQueryKey, QueryConfig } from '@/lib/react-query'
+import { useQuery } from 'wagmi/query'
+
+type GetCampaignsParams = Parameters<typeof getCampaigns>[0]
+
+const getQueryOptions = (params?: GetCampaignsParams) =>
+  queryOptions({
+    queryKey: Object.values(params ?? {}).every((value) => value === undefined)
+      ? publicQueryKey(['get-campaigns'])
+      : publicQueryKey(['get-campaigns', params]),
+    queryFn: () => getCampaigns(params),
+  })
+
+type UseGetCampaignsOptions = {
+  params?: GetCampaignsParams
+  queryConfig?: QueryConfig<typeof getQueryOptions>
+}
+
+const useGetCampaignsRoot = ({ params, queryConfig }: UseGetCampaignsOptions = {}) => {
+  return useQuery({
+    ...getQueryOptions(params),
+    ...queryConfig,
+  })
+}
+
+export const useGetCampaigns = Object.assign(useGetCampaignsRoot, getQueryOptions)
+```
+
+### Query hook — authenticated (user-specific data)
+
+Use `authedQueryKey` instead of `publicQueryKey`:
+
+```ts
+// src/features/<feature>/_shared/hooks/use-get-my-campaigns.ts
+import { authedQueryKey, QueryConfig } from '@/lib/react-query'
+import { queryOptions } from '@tanstack/react-query'
+import { getMyCampaigns } from '../api'
+import { useQuery } from 'wagmi/query'
+
+type GetMyCampaignsParams = Parameters<typeof getMyCampaigns>[0]
+
+const getQueryOptions = (params?: GetMyCampaignsParams) =>
+  queryOptions({
+    queryKey: Object.values(params ?? {}).every((value) => value === undefined)
+      ? authedQueryKey(['get-my-campaigns'])
+      : authedQueryKey(['get-my-campaigns', params]),
+    queryFn: () => getMyCampaigns(params),
+  })
+
+type UseGetMyCampaignsOptions = {
+  params?: GetMyCampaignsParams
+  queryConfig?: QueryConfig<typeof getQueryOptions>
+}
+
+const useGetMyCampaignsRoot = ({ params, queryConfig }: UseGetMyCampaignsOptions = {}) => {
+  return useQuery({
+    ...getQueryOptions(params),
+    ...queryConfig,
+  })
+}
+
+export const useGetMyCampaigns = Object.assign(useGetMyCampaignsRoot, {
+  getQueryOptions,
+})
+```
+
+### Using a query hook
+
+```tsx
+// Basic usage
+const { data, isLoading, isError } = useGetCampaignDetail({ address: '0x...' })
+
+// With conditional enabling
+const { data } = useGetCampaignDetail(
+  { address },
+  { enabled: !!address }
+)
+
+// Access paginated list + pagination metadata
+const { data } = useGetCampaigns({ params: { page: 1, pageSize: 10 } })
+// data.campaigns → CampaignItemData[]
+// data.pagination → { current, pageSize, totalPages, totalItems }
+```
+
+---
+
+## Pattern: Mutation Hook
+
+Place mutation hooks in `src/features/<feature>/_shared/hooks/use-<name>.ts`.
+
+Mutation hooks accept a `MutationConfig` directly (not wrapped in an options object). They handle success/error feedback internally and expose `mutationConfig` callbacks so callers can chain extra logic (e.g., navigating after success).
+
+```ts
+// src/features/campaign/_shared/hooks/use-create-campaign.ts
+import { MutationConfig, queryClient } from '@/lib/react-query'
+import { useMutation } from '@tanstack/react-query'
+import { createCampaign } from '../api'
+import { useGetMyCampaigns } from './use-get-my-campaigns'
+import { ApiError } from '@/utils/api-error'
+import { toast } from 'sonner'
+
+function useCreateCampaign(
+  mutationConfig: MutationConfig<typeof createCampaign> = {}
+) {
+  return useMutation({
+    mutationFn: (params) => createCampaign(params),
+    ...mutationConfig,
+    onSuccess: (data, ...args) => {
+      toast.success('Campaign created successfully!')
+      // Invalidate the related list query so it refetches fresh data
+      queryClient.invalidateQueries({
+        queryKey: useGetMyCampaigns.getQueryOptions().queryKey,
+      })
+      // Call the caller's onSuccess after internal logic
+      mutationConfig.onSuccess?.(data, ...args)
+    },
+    onError: (error, ...args) => {
+      if (error instanceof ApiError) {
+        error.showToast({
+          title: 'An error occurred while creating the campaign.',
+          description: error.message,
+        })
+      }
+      mutationConfig.onError?.(error, ...args)
+    },
+  })
+}
+
+export { useCreateCampaign }
+```
+
+Key conventions for mutation hooks:
+
+- **`MutationConfig` is the direct argument** (not nested in an options object)
+- **Spread `mutationConfig` before internal handlers** — this allows overriding defaults
+- **Chain caller callbacks** (`mutationConfig.onSuccess?.()`, `mutationConfig.onError?.()`) after internal logic so both run
+- **Invalidate related queries** in `onSuccess` using `queryClient.invalidateQueries` with the target hook's `getQueryOptions().queryKey`
+- **Show a `toast.success`** on success and call `error.showToast()` from `ApiError` on error
+
+### Using a mutation hook
+
+```tsx
+const { mutate, isPending } = useCreateCampaign({
+  onSuccess: () => {
+    router.push('/dashboard')
+  },
+})
+
+// Trigger the mutation
+mutate({
+  title: 'Help stray cats',
+  image: fileInput.files[0],
+  goalAmount: 5000,
+  // ...
+})
 ```
 
 ---
@@ -285,6 +566,26 @@ export default async function Page() {
   }
 
   return <CampaignList campaigns={campaigns} />
+}
+```
+
+For **SSR prefetching** with TanStack Query (hydrate cache before sending HTML), use `getQueryOptions` from the hook:
+
+```ts
+import { queryClient } from '@/lib/react-query'
+import { dehydrate, HydrationBoundary } from '@tanstack/react-query'
+import { useGetCampaignDetail } from '@/features/campaign'
+
+export default async function Page({ params }: { params: { address: string } }) {
+  await queryClient.prefetchQuery(
+    useGetCampaignDetail.getQueryOptions({ address: params.address })
+  )
+
+  return (
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <CampaignDetailClient address={params.address} />
+    </HydrationBoundary>
+  )
 }
 ```
 

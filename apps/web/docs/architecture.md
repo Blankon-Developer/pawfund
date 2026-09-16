@@ -50,31 +50,10 @@ Pawfund Web is a **Next.js 16 App Router** application written in TypeScript. It
 │   ├── constants/              # App-wide constants (metadata, etc.)
 │   ├── assets/                 # Static assets (SVG icons, images)
 │   └── _mocks/                 # MSW mock request handlers
-├── public/                     # Static files served at root (logos, MSW worker)
+├── public/                     # Static files served at root (logos, MSW worker, etc.)
 ├── docs/                       # Agent context documentation (this folder)
-└── .agents/                    # Agent skills (grilling, domain modeling, etc.)
+└── .agents/                    # Agent skills
 ```
-
-### `src/app/` — Pages & Layouts
-
-Next.js App Router directory. Each folder maps to a URL route.
-
-```
-src/app/
-├── layout.tsx              # Root layout (fonts, global providers, header/footer)
-├── page.tsx                # / — Landing page
-├── globals.css             # Tailwind v4 theme + global styles
-├── manifest.ts             # Web app manifest
-├── robots.ts               # robots.txt
-├── sitemap.ts              # sitemap.xml
-├── campaigns/
-│   ├── page.tsx            # /campaigns — Campaign listing (Server Component)
-│   └── sitemap.ts
-└── _components/
-    └── provider.tsx        # Root provider tree (theme, query, wallet, MSW)
-```
-
-> **Rule:** Pages should be thin — import components and data-fetching functions from `src/features/`, compose them here.
 
 ### `src/features/` — Feature Modules
 
@@ -85,15 +64,18 @@ src/features/
 ├── auth/                   # Authentication (wallet sign-in, JWT, user data)
 │   ├── api/                # API functions: auth-me, message, verify-signature
 │   ├── components/         # Auth-specific UI components
+│   ├── pages/              # Auth-specific pages (login, register, etc.)
+│   ├── hooks/              # Auth-specific custom hooks
 │   ├── stores/             # (empty — auth state is in src/stores/)
 │   ├── types/              # auth.types.ts: Role, AuthMeData
 │   └── index.ts            # Barrel export — only import from here
-└── public/                 # Public-facing features (campaigns, landing page)
-    ├── api/                # API functions: getCampaigns, getCampaignByAddress
-    ├── assets/             # Feature-specific static assets
-    ├── components/         # CampaignCard, landing sections
-    ├── types/              # campaign.types.ts: CampaignItem, CampaignDetail, CampaignStatus
-    └── index.ts            # Barrel export
+├── campaign/               # A "feature" can also contain nested folders to separate items based on specific actions or requirements.
+│   ├── _shared/            # Shared components, hooks, and types used across campaign sub-features
+│   ├── create/             # Campaign creation feature
+│   ├── detail/             # Campaign detail feature
+│   ├── list/               # Campaign listing feature
+│   ├── index.ts            # Barrel export
+└── ... other features (account, donations, etc.) follow the same structure
 ```
 
 **Feature module pattern — mandatory rules:**
@@ -101,10 +83,10 @@ src/features/
 1. **Always import from the barrel** (`index.ts`), never import file-directly:
    ```ts
    // ✅ Correct
-   import { CampaignCard, getCampaigns } from '@/features/public'
+   import { CampaignCard, getCampaigns } from '@/features/campaign'
    
    // ❌ Wrong
-   import { CampaignCard } from '@/features/public/components/campaign-card'
+   import { CampaignCard } from '@/features/campaign/components/campaign-card'
    ```
 
 2. **New features** follow the same structure: `api/`, `components/`, `types/`, optional `stores/`, and `index.ts`
@@ -168,19 +150,6 @@ src/utils/
 ├── mask-address.ts         # Shorten EVM address: 0x1234...abcd
 └── localstorage.ts         # Type-safe localStorage helpers
 ```
-
----
-
-## Routes
-
-| Route | File | Type | Status |
-|---|---|---|---|
-| `/` | `src/app/page.tsx` | Server Component | ✅ Built |
-| `/campaigns` | `src/app/campaigns/page.tsx` | Server Component | ✅ Built |
-| `/campaigns/[address]` | _(not yet created)_ | — | 🔲 Planned |
-| `/create` | _(not yet created)_ | — | 🔲 Planned |
-| `/profile` | _(not yet created)_ | — | 🔲 Planned |
-| `/dashboard` | _(not yet created)_ | — | 🔲 Planned |
 
 ---
 
