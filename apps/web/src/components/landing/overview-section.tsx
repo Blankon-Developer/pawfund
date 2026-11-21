@@ -52,6 +52,7 @@ async function CampaignList({ className }: { className?: string }) {
   })
 
   const { campaigns } = data
+  console.log({campaigns})
 
   if (!campaigns || campaigns.length === 0) {
     return (

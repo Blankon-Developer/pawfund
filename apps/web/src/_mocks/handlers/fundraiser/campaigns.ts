@@ -12,11 +12,17 @@ import { http, HttpResponse } from "msw"
 export function generateCampaigns(count: number): FundariserCampaignItemData[] {
   return Array.from({ length: count }, (_, index) => {
     const goalAmount = 10_000_000 + index * 5_000_000
-    const progress = index == 3 ? 1 : Math.random()
+    const progress = index == 3 ? 1 : index === 0 ? 0 : Math.random()
     const raisedAmount = Math.floor(goalAmount * progress)
 
     const status: FundraiserCampaignStatus =
-      progress >= 1 ? "completed" : index + 1 == count ? "cancelled" : "active"
+      progress >= 1
+        ? "completed"
+        : progress === 0
+          ? "pending"
+          : index + 1 == count
+            ? "cancelled"
+            : "active"
 
     return {
       id: crypto.randomUUID(),
@@ -24,7 +30,7 @@ export function generateCampaigns(count: number): FundariserCampaignItemData[] {
       shortDescription: `This is the description for campaign ${index + 1}. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.`,
       goalAmount,
       raisedAmount,
-      donorCount: Math.floor(Math.random() * 1000),
+      donorCount: progress === 0 ? 0 : Math.floor(Math.random() * 1000),
       imageUrl: `https://picsum.photos/seed/campaign-${index}/800/600`,
       endAt: new Date(
         Date.now() + (index + 1) * 24 * 60 * 60 * 1000

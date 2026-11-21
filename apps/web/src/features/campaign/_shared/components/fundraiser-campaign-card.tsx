@@ -18,6 +18,19 @@ import {
 import Image from "next/image"
 import numeral from "numeral"
 import { FundariserCampaignItemData } from "../types"
+import { ComponentProps } from "react"
+import Link from "next/link"
+
+const badgeVariantMap: Record<
+  FundariserCampaignItemData["status"],
+  ComponentProps<typeof Badge>["variant"]
+> = {
+  active: "warning-light",
+  cancelled: "destructive-light",
+  completed: "success-light",
+  pending: "info-light",
+  failed: "destructive-light",
+}
 
 function FundraiserCampaignCard({
   title,
@@ -28,6 +41,7 @@ function FundraiserCampaignCard({
   shortDescription,
   raisedAmount,
   goalAmount,
+  contractAddress,
 }: FundariserCampaignItemData) {
   return (
     <div className="flex flex-col gap-2 rounded-2xl sm:flex-row sm:gap-4">
@@ -44,29 +58,16 @@ function FundraiserCampaignCard({
             Withdraw
             <BanknoteArrowDownIcon />
           </Button>
-          <ElipsisPopover />
+          <ElipsisPopover status={status} contractAddress={contractAddress} />
         </div>
       </div>
 
       <div className="grow space-y-2">
         <div className="flex items-center gap-4">
-          <Badge
-            variant={
-              status == "active"
-                ? "success-light"
-                : status == "cancelled"
-                  ? "destructive-light"
-                  : "info-light"
-            }
-            size={"sm"}
-          >
+          <Badge variant={badgeVariantMap[status]} size={"sm"}>
             <div
-              className={cn(
-                "size-2 rounded-full",
-                status === "active" && "animate-pulse bg-success",
-                status === "cancelled" && "bg-destructive",
-                status === "completed" && "bg-info"
-              )}
+              hidden={status !== "active"}
+              className={cn("size-2 animate-pulse rounded-full bg-warning")}
             />
             {status.slice(0, 1).toUpperCase() + status.slice(1)}
           </Badge>
@@ -116,14 +117,18 @@ function FundraiserCampaignCard({
             Withdraw
             <BanknoteArrowDownIcon />
           </Button>
-          <ElipsisPopover />
+          <ElipsisPopover status={status} contractAddress={contractAddress} />
         </div>
       </div>
     </div>
   )
 }
 
-function ElipsisPopover() {
+function ElipsisPopover(props: {
+  contractAddress?: string
+  status?: FundariserCampaignItemData["status"]
+}) {
+  console.log({ props })
   return (
     <Popover modal>
       <PopoverTrigger asChild>
@@ -133,25 +138,38 @@ function ElipsisPopover() {
       </PopoverTrigger>
       <PopoverContent className="gap-2 p-2">
         <div className="flex flex-col gap-0">
-          <Button
-            variant={"ghost"}
-            className="w-full justify-between rounded-xl px-2"
-          >
-            Live Preview
-            <GlobeIcon className="size-3.5" />
-          </Button>
-          <Button
-            variant={"ghost"}
-            className="w-full justify-between rounded-xl px-2"
-          >
-            <span className="flex items-center gap-1">
-              Contract
-              <span className="text-xs text-muted-foreground">
-                ({maskAddress("0xf436a2443eb5Dc420C2405399f42914A0DbD8AAA", 5)})
-              </span>
-            </span>
-            <SquareArrowOutUpRightIcon className="size-3.5" />
-          </Button>
+          {props.status === "active" && (
+            <Button
+              asChild
+              variant={"ghost"}
+              className="w-full justify-between rounded-xl px-2"
+            >
+              <Link href={`/campaign/${props.contractAddress}`} target="_blank">
+                Live Preview
+                <GlobeIcon className="size-3.5" />
+              </Link>
+            </Button>
+          )}
+          {props.contractAddress && (
+            <Button
+              asChild
+              variant={"ghost"}
+              className="w-full justify-between rounded-xl px-2"
+            >
+              <Link
+                href={`https://sepolia.basescan.org/address/${props.contractAddress}`}
+                target="_blank"
+              >
+                <span className="flex items-center gap-1">
+                  Contract
+                  <span className="text-xs text-muted-foreground">
+                    ({maskAddress(props.contractAddress, 5)})
+                  </span>
+                </span>
+                <SquareArrowOutUpRightIcon className="size-3.5" />
+              </Link>
+            </Button>
+          )}
           <Separator className="mx-auto my-1 w-[calc(100%-1rem)]!" />
           <Button
             variant={"ghost"}
