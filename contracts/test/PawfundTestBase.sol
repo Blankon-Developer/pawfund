@@ -48,4 +48,11 @@ abstract contract PawfundTestBase is Test {
         vm.prank(operator);
         pawfund.createCampaign(campaignId, campaignFundraiser, GOAL_AMOUNT, END_AT);
     }
+
+    function _donate(bytes16 campaignId, address from, uint256 amount) internal {
+        vm.startPrank(from);
+        usdc.approve(address(pawfund), amount);
+        pawfund.donate(campaignId, amount);
+        vm.stopPrank();
+    }
 }

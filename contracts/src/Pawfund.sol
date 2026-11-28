@@ -5,12 +5,16 @@ import {
     AccessControlDefaultAdminRules
 } from "@openzeppelin-contracts-5.6.1/access/extensions/AccessControlDefaultAdminRules.sol";
 import {IERC20} from "@openzeppelin-contracts-5.6.1/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin-contracts-5.6.1/token/ERC20/utils/SafeERC20.sol";
+import {ReentrancyGuard} from "@openzeppelin-contracts-5.6.1/utils/ReentrancyGuard.sol";
 
 /// @title Pawfund
 /// @notice Registers every Pawfund campaign and escrows its USDC donations in a single contract.
 /// @dev Each campaign keeps its own ledger keyed by the backend campaign UUID encoded as `bytes16`.
 ///      All campaign events are emitted from this address so one webhook can observe the platform.
-contract Pawfund is AccessControlDefaultAdminRules {
+contract Pawfund is AccessControlDefaultAdminRules, ReentrancyGuard {
+    using SafeERC20 for IERC20;
+
     /// @notice Per-campaign configuration and ledger.
     /// @param fundraiser Wallet that receives withdrawals and may cancel the campaign.
     /// @param cancelled Whether the campaign was permanently cancelled and refunds are enabled.
@@ -41,8 +45,13 @@ contract Pawfund is AccessControlDefaultAdminRules {
     error InvalidEndAt(uint256 endAt);
     error CampaignAlreadyExists(bytes16 campaignId);
     error CampaignNotFound(bytes16 campaignId);
+    error ZeroAmount();
+    error CampaignClosed(uint256 endAt);
 
     event CampaignCreated(bytes16 indexed campaignId, address indexed fundraiser, uint256 goalAmount, uint256 endAt);
+    event DonationReceived(
+        bytes16 indexed campaignId, address indexed donor, uint256 amount, uint256 totalDonated, uint256 donorCount
+    );
 
     /// @notice Role allowed to register campaigns. Intended for the backend hot wallet.
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
@@ -50,6 +59,9 @@ contract Pawfund is AccessControlDefaultAdminRules {
     IERC20 public immutable usdc;
 
     mapping(bytes16 campaignId => Campaign campaign) internal _campaigns;
+
+    /// @notice Cumulative USDC that `donor` sent to `campaignId` through `donate`.
+    mapping(bytes16 campaignId => mapping(address donor => uint256 amount)) public donatedAmount;
 
     /// @param usdc_ Canonical USDC token for the target chain.
     /// @param admin Cold wallet that receives `DEFAULT_ADMIN_ROLE`.
@@ -99,6 +111,30 @@ contract Pawfund is AccessControlDefaultAdminRules {
         campaign.endAt = endAt;
 
         emit CampaignCreated(campaignId, fundraiser, goalAmount, endAt);
+    }
+
+    /// @notice Donate USDC to a campaign.
+    /// @dev The caller must approve this contract to spend at least `amount` USDC.
+    function donate(bytes16 campaignId, uint256 amount) external nonReentrant {
+        Campaign storage campaign = _existingCampaign(campaignId);
+        if (amount == 0) {
+            revert ZeroAmount();
+        }
+        // forge-lint: disable-next-line(block-timestamp)
+        if (block.timestamp >= campaign.endAt) {
+            revert CampaignClosed(campaign.endAt);
+        }
+
+        mapping(address donor => uint256 amount) storage donations = donatedAmount[campaignId];
+        if (donations[msg.sender] == 0) {
+            campaign.donorCount += 1;
+        }
+        donations[msg.sender] += amount;
+        campaign.totalDonated += amount;
+        campaign.balance += amount;
+        usdc.safeTransferFrom(msg.sender, address(this), amount);
+
+        emit DonationReceived(campaignId, msg.sender, amount, campaign.totalDonated, campaign.donorCount);
     }
 
     /// @notice Whether `campaignId` has been registered.
