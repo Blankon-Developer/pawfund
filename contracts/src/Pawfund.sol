@@ -6,13 +6,15 @@ import {
 } from "@openzeppelin-contracts-5.6.1/access/extensions/AccessControlDefaultAdminRules.sol";
 import {IERC20} from "@openzeppelin-contracts-5.6.1/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin-contracts-5.6.1/token/ERC20/utils/SafeERC20.sol";
+import {Pausable} from "@openzeppelin-contracts-5.6.1/utils/Pausable.sol";
 import {ReentrancyGuard} from "@openzeppelin-contracts-5.6.1/utils/ReentrancyGuard.sol";
 
 /// @title Pawfund
 /// @notice Registers every Pawfund campaign and escrows its USDC donations in a single contract.
 /// @dev Each campaign keeps its own ledger keyed by the backend campaign UUID encoded as `bytes16`.
 ///      All campaign events are emitted from this address so one webhook can observe the platform.
-contract Pawfund is AccessControlDefaultAdminRules, ReentrancyGuard {
+///      Pausing only stops new campaigns and donations; withdrawals, cancellations, and refunds stay open.
+contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     /// @notice Per-campaign configuration and ledger.
@@ -101,6 +103,7 @@ contract Pawfund is AccessControlDefaultAdminRules, ReentrancyGuard {
     function createCampaign(bytes16 campaignId, address fundraiser, uint256 goalAmount, uint256 endAt)
         external
         onlyRole(OPERATOR_ROLE)
+        whenNotPaused
     {
         if (campaignId == bytes16(0)) {
             revert InvalidCampaignId();
@@ -129,7 +132,7 @@ contract Pawfund is AccessControlDefaultAdminRules, ReentrancyGuard {
 
     /// @notice Donate USDC to a campaign.
     /// @dev The caller must approve this contract to spend at least `amount` USDC.
-    function donate(bytes16 campaignId, uint256 amount) external nonReentrant {
+    function donate(bytes16 campaignId, uint256 amount) external nonReentrant whenNotPaused {
         Campaign storage campaign = _existingCampaign(campaignId);
         if (campaign.cancelled) {
             revert CampaignIsCancelled();
@@ -219,6 +222,16 @@ contract Pawfund is AccessControlDefaultAdminRules, ReentrancyGuard {
         usdc.safeTransfer(msg.sender, amount);
 
         emit RefundClaimed(campaignId, msg.sender, amount, campaign.totalRefunded);
+    }
+
+    /// @notice Stop new campaigns and donations.
+    function pause() external onlyRole(DEFAULT_ADMIN_ROLE) {
+        _pause();
+    }
+
+    /// @notice Resume new campaigns and donations.
+    function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) {
+        _unpause();
     }
 
     /// @notice Whether `campaignId` has been registered.
