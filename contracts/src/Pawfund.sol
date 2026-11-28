@@ -55,6 +55,8 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
     error CampaignAlreadyCancelled();
     error RefundsNotEnabled();
     error NoRefundAvailable(address donor);
+    error InvalidRecipient();
+    error InsufficientUnallocatedBalance(uint256 available, uint256 requested);
 
     event CampaignCreated(bytes16 indexed campaignId, address indexed fundraiser, uint256 goalAmount, uint256 endAt);
     event DonationReceived(
@@ -65,11 +67,15 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
         bytes16 indexed campaignId, address indexed fundraiser, uint256 refundLiability, uint256 shortfallFunded
     );
     event RefundClaimed(bytes16 indexed campaignId, address indexed donor, uint256 amount, uint256 totalRefunded);
+    event TokenRecovered(address indexed token, address indexed to, uint256 amount);
 
     /// @notice Role allowed to register campaigns. Intended for the backend hot wallet.
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
 
     IERC20 public immutable usdc;
+
+    /// @notice Sum of every campaign `balance`. USDC above this amount is not owned by any campaign.
+    uint256 public totalAllocated;
 
     mapping(bytes16 campaignId => Campaign campaign) internal _campaigns;
 
@@ -152,6 +158,7 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
         donations[msg.sender] += amount;
         campaign.totalDonated += amount;
         campaign.balance += amount;
+        totalAllocated += amount;
         usdc.safeTransferFrom(msg.sender, address(this), amount);
 
         emit DonationReceived(campaignId, msg.sender, amount, campaign.totalDonated, campaign.donorCount);
@@ -174,6 +181,7 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
 
         campaign.totalWithdrawn += amount;
         campaign.balance -= amount;
+        totalAllocated -= amount;
         usdc.safeTransfer(campaign.fundraiser, amount);
 
         emit Withdrawal(campaignId, campaign.fundraiser, amount, campaign.totalWithdrawn);
@@ -198,6 +206,7 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
         campaign.cancelled = true;
         if (shortfall > 0) {
             campaign.balance += shortfall;
+            totalAllocated += shortfall;
             usdc.safeTransferFrom(msg.sender, address(this), shortfall);
         }
 
@@ -219,6 +228,7 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
         refundedAmount[campaignId][msg.sender] += amount;
         campaign.totalRefunded += amount;
         campaign.balance -= amount;
+        totalAllocated -= amount;
         usdc.safeTransfer(msg.sender, amount);
 
         emit RefundClaimed(campaignId, msg.sender, amount, campaign.totalRefunded);
@@ -232,6 +242,28 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
     /// @notice Resume new campaigns and donations.
     function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) {
         _unpause();
+    }
+
+    /// @notice Send tokens that do not belong to any campaign to `to`.
+    /// @dev For USDC only `unallocatedBalance()` can be recovered, such as USDC sent with a plain
+    ///      `transfer` instead of `donate`. Campaign balances can never be moved by the admin.
+    function recoverToken(IERC20 token, address to, uint256 amount) external nonReentrant onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (to == address(0)) {
+            revert InvalidRecipient();
+        }
+        if (amount == 0) {
+            revert ZeroAmount();
+        }
+        if (address(token) == address(usdc)) {
+            uint256 available = unallocatedBalance();
+            if (amount > available) {
+                revert InsufficientUnallocatedBalance(available, amount);
+            }
+        }
+
+        token.safeTransfer(to, amount);
+
+        emit TokenRecovered(address(token), to, amount);
     }
 
     /// @notice Whether `campaignId` has been registered.
@@ -258,6 +290,12 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
     /// @notice Total USDC still owed to donors of `campaignId` if refunds are enabled.
     function refundLiability(bytes16 campaignId) external view returns (uint256) {
         return _refundLiability(_existingCampaign(campaignId));
+    }
+
+    /// @notice USDC held by this contract that is not attributed to any campaign.
+    function unallocatedBalance() public view returns (uint256) {
+        uint256 held = usdc.balanceOf(address(this));
+        return held > totalAllocated ? held - totalAllocated : 0;
     }
 
     function _existingCampaign(bytes16 campaignId) internal view returns (Campaign storage campaign) {
