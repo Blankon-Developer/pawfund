@@ -49,12 +49,20 @@ contract Pawfund is AccessControlDefaultAdminRules, ReentrancyGuard {
     error CampaignClosed(uint256 endAt);
     error UnauthorizedFundraiser(address caller);
     error InsufficientBalance(uint256 available, uint256 requested);
+    error CampaignIsCancelled();
+    error CampaignAlreadyCancelled();
+    error RefundsNotEnabled();
+    error NoRefundAvailable(address donor);
 
     event CampaignCreated(bytes16 indexed campaignId, address indexed fundraiser, uint256 goalAmount, uint256 endAt);
     event DonationReceived(
         bytes16 indexed campaignId, address indexed donor, uint256 amount, uint256 totalDonated, uint256 donorCount
     );
     event Withdrawal(bytes16 indexed campaignId, address indexed fundraiser, uint256 amount, uint256 totalWithdrawn);
+    event CampaignCancelled(
+        bytes16 indexed campaignId, address indexed fundraiser, uint256 refundLiability, uint256 shortfallFunded
+    );
+    event RefundClaimed(bytes16 indexed campaignId, address indexed donor, uint256 amount, uint256 totalRefunded);
 
     /// @notice Role allowed to register campaigns. Intended for the backend hot wallet.
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
@@ -65,6 +73,9 @@ contract Pawfund is AccessControlDefaultAdminRules, ReentrancyGuard {
 
     /// @notice Cumulative USDC that `donor` sent to `campaignId` through `donate`.
     mapping(bytes16 campaignId => mapping(address donor => uint256 amount)) public donatedAmount;
+
+    /// @notice Cumulative USDC refunded to `donor` from `campaignId`.
+    mapping(bytes16 campaignId => mapping(address donor => uint256 amount)) public refundedAmount;
 
     /// @param usdc_ Canonical USDC token for the target chain.
     /// @param admin Cold wallet that receives `DEFAULT_ADMIN_ROLE`.
@@ -120,6 +131,9 @@ contract Pawfund is AccessControlDefaultAdminRules, ReentrancyGuard {
     /// @dev The caller must approve this contract to spend at least `amount` USDC.
     function donate(bytes16 campaignId, uint256 amount) external nonReentrant {
         Campaign storage campaign = _existingCampaign(campaignId);
+        if (campaign.cancelled) {
+            revert CampaignIsCancelled();
+        }
         if (amount == 0) {
             revert ZeroAmount();
         }
@@ -162,6 +176,51 @@ contract Pawfund is AccessControlDefaultAdminRules, ReentrancyGuard {
         emit Withdrawal(campaignId, campaign.fundraiser, amount, campaign.totalWithdrawn);
     }
 
+    /// @notice Permanently cancel a campaign and enable donor refunds.
+    /// @dev Available before or after `endAt`. If earlier withdrawals left the campaign holding less
+    ///      than its refund liability, the shortfall is pulled from the fundraiser, who must approve
+    ///      this contract to spend at least that amount first.
+    function cancelCampaign(bytes16 campaignId) external nonReentrant {
+        Campaign storage campaign = _existingCampaign(campaignId);
+        if (msg.sender != campaign.fundraiser) {
+            revert UnauthorizedFundraiser(msg.sender);
+        }
+        if (campaign.cancelled) {
+            revert CampaignAlreadyCancelled();
+        }
+
+        uint256 liability = _refundLiability(campaign);
+        uint256 shortfall = liability > campaign.balance ? liability - campaign.balance : 0;
+
+        campaign.cancelled = true;
+        if (shortfall > 0) {
+            campaign.balance += shortfall;
+            usdc.safeTransferFrom(msg.sender, address(this), shortfall);
+        }
+
+        emit CampaignCancelled(campaignId, msg.sender, liability, shortfall);
+    }
+
+    /// @notice Claim the caller's full recorded donation to a cancelled campaign.
+    function claimRefund(bytes16 campaignId) external nonReentrant {
+        Campaign storage campaign = _existingCampaign(campaignId);
+        if (!campaign.cancelled) {
+            revert RefundsNotEnabled();
+        }
+
+        uint256 amount = refundableAmount(campaignId, msg.sender);
+        if (amount == 0) {
+            revert NoRefundAvailable(msg.sender);
+        }
+
+        refundedAmount[campaignId][msg.sender] += amount;
+        campaign.totalRefunded += amount;
+        campaign.balance -= amount;
+        usdc.safeTransfer(msg.sender, amount);
+
+        emit RefundClaimed(campaignId, msg.sender, amount, campaign.totalRefunded);
+    }
+
     /// @notice Whether `campaignId` has been registered.
     function campaignExists(bytes16 campaignId) public view returns (bool) {
         return _campaigns[campaignId].fundraiser != address(0);
@@ -173,8 +232,19 @@ contract Pawfund is AccessControlDefaultAdminRules, ReentrancyGuard {
     }
 
     /// @notice USDC the fundraiser of `campaignId` can withdraw right now.
+    /// @dev After cancellation this excludes every refund that donors have not claimed yet.
     function withdrawableBalance(bytes16 campaignId) external view returns (uint256) {
         return _withdrawableBalance(_existingCampaign(campaignId));
+    }
+
+    /// @notice Donation amount that `donor` can still claim from `campaignId` after cancellation.
+    function refundableAmount(bytes16 campaignId, address donor) public view returns (uint256) {
+        return donatedAmount[campaignId][donor] - refundedAmount[campaignId][donor];
+    }
+
+    /// @notice Total USDC still owed to donors of `campaignId` if refunds are enabled.
+    function refundLiability(bytes16 campaignId) external view returns (uint256) {
+        return _refundLiability(_existingCampaign(campaignId));
     }
 
     function _existingCampaign(bytes16 campaignId) internal view returns (Campaign storage campaign) {
@@ -185,6 +255,15 @@ contract Pawfund is AccessControlDefaultAdminRules, ReentrancyGuard {
     }
 
     function _withdrawableBalance(Campaign storage campaign) internal view returns (uint256) {
-        return campaign.balance;
+        if (!campaign.cancelled) {
+            return campaign.balance;
+        }
+
+        uint256 liability = _refundLiability(campaign);
+        return campaign.balance > liability ? campaign.balance - liability : 0;
+    }
+
+    function _refundLiability(Campaign storage campaign) internal view returns (uint256) {
+        return campaign.totalDonated - campaign.totalRefunded;
     }
 }
