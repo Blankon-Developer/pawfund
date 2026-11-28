@@ -47,11 +47,14 @@ contract Pawfund is AccessControlDefaultAdminRules, ReentrancyGuard {
     error CampaignNotFound(bytes16 campaignId);
     error ZeroAmount();
     error CampaignClosed(uint256 endAt);
+    error UnauthorizedFundraiser(address caller);
+    error InsufficientBalance(uint256 available, uint256 requested);
 
     event CampaignCreated(bytes16 indexed campaignId, address indexed fundraiser, uint256 goalAmount, uint256 endAt);
     event DonationReceived(
         bytes16 indexed campaignId, address indexed donor, uint256 amount, uint256 totalDonated, uint256 donorCount
     );
+    event Withdrawal(bytes16 indexed campaignId, address indexed fundraiser, uint256 amount, uint256 totalWithdrawn);
 
     /// @notice Role allowed to register campaigns. Intended for the backend hot wallet.
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
@@ -137,6 +140,28 @@ contract Pawfund is AccessControlDefaultAdminRules, ReentrancyGuard {
         emit DonationReceived(campaignId, msg.sender, amount, campaign.totalDonated, campaign.donorCount);
     }
 
+    /// @notice Withdraw a campaign's USDC to its fundraiser wallet.
+    function withdraw(bytes16 campaignId, uint256 amount) external nonReentrant {
+        Campaign storage campaign = _existingCampaign(campaignId);
+        if (msg.sender != campaign.fundraiser) {
+            revert UnauthorizedFundraiser(msg.sender);
+        }
+        if (amount == 0) {
+            revert ZeroAmount();
+        }
+
+        uint256 available = _withdrawableBalance(campaign);
+        if (amount > available) {
+            revert InsufficientBalance(available, amount);
+        }
+
+        campaign.totalWithdrawn += amount;
+        campaign.balance -= amount;
+        usdc.safeTransfer(campaign.fundraiser, amount);
+
+        emit Withdrawal(campaignId, campaign.fundraiser, amount, campaign.totalWithdrawn);
+    }
+
     /// @notice Whether `campaignId` has been registered.
     function campaignExists(bytes16 campaignId) public view returns (bool) {
         return _campaigns[campaignId].fundraiser != address(0);
@@ -147,10 +172,19 @@ contract Pawfund is AccessControlDefaultAdminRules, ReentrancyGuard {
         return _existingCampaign(campaignId);
     }
 
+    /// @notice USDC the fundraiser of `campaignId` can withdraw right now.
+    function withdrawableBalance(bytes16 campaignId) external view returns (uint256) {
+        return _withdrawableBalance(_existingCampaign(campaignId));
+    }
+
     function _existingCampaign(bytes16 campaignId) internal view returns (Campaign storage campaign) {
         campaign = _campaigns[campaignId];
         if (campaign.fundraiser == address(0)) {
             revert CampaignNotFound(campaignId);
         }
+    }
+
+    function _withdrawableBalance(Campaign storage campaign) internal view returns (uint256) {
+        return campaign.balance;
     }
 }
