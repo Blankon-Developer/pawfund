@@ -93,7 +93,7 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
         if (campaign.fundraiser != address(0)) {
             revert CampaignAlreadyExists(campaignId);
         }
-        if (fundraiser == address(0)) {
+        if (fundraiser == address(0) || fundraiser == address(this)) {
             revert InvalidFundraiser();
         }
         if (goalAmount == 0) {

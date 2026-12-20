@@ -133,6 +133,12 @@ contract PawfundCreateTest is PawfundTestBase {
         pawfund.createCampaign(CAMPAIGN_ID, address(0), GOAL_AMOUNT, END_AT);
     }
 
+    function test_RevertWhen_FundraiserIsPawfundContract() external {
+        vm.expectRevert(Pawfund.InvalidFundraiser.selector);
+        vm.prank(operator);
+        pawfund.createCampaign(CAMPAIGN_ID, address(pawfund), GOAL_AMOUNT, END_AT);
+    }
+
     function test_RevertWhen_GoalAmountIsZero() external {
         vm.expectRevert(Pawfund.InvalidGoalAmount.selector);
         vm.prank(operator);
