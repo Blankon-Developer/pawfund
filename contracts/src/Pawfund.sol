@@ -188,7 +188,7 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
             revert RefundsNotEnabled();
         }
 
-        uint256 amount = refundableAmount(campaignId, msg.sender);
+        uint256 amount = donatedAmount[campaignId][msg.sender] - refundedAmount[campaignId][msg.sender];
         if (amount == 0) {
             revert NoRefundAvailable(msg.sender);
         }
@@ -242,7 +242,11 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
         return _withdrawableBalance(_existingCampaign(campaignId));
     }
 
-    function refundableAmount(bytes16 campaignId, address donor) public view returns (uint256) {
+    function refundableAmount(bytes16 campaignId, address donor) external view returns (uint256) {
+        Campaign storage campaign = _existingCampaign(campaignId);
+        if (!campaign.cancelled) {
+            return 0;
+        }
         return donatedAmount[campaignId][donor] - refundedAmount[campaignId][donor];
     }
 

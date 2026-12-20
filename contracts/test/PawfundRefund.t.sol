@@ -215,9 +215,16 @@ contract PawfundRefundTest is PawfundTestBase {
     function test_RevertWhen_ClaimingBeforeCancellation() external {
         _donate(CAMPAIGN_ID, donor, 100e6);
 
+        assertEq(pawfund.refundableAmount(CAMPAIGN_ID, donor), 0);
+
         vm.expectRevert(Pawfund.RefundsNotEnabled.selector);
         vm.prank(donor);
         pawfund.claimRefund(CAMPAIGN_ID);
+    }
+
+    function test_RevertWhen_QueryingRefundableAmountOfUnknownCampaign() external {
+        vm.expectRevert(abi.encodeWithSelector(Pawfund.CampaignNotFound.selector, OTHER_CAMPAIGN_ID));
+        pawfund.refundableAmount(OTHER_CAMPAIGN_ID, donor);
     }
 
     function test_RevertWhen_ClaimingFromUnknownCampaign() external {
