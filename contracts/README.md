@@ -292,16 +292,3 @@ Decoding notes:
   handling.
 - Backfill anything older than the webhook with `eth_getLogs` on the Pawfund address, starting from
   the deployment block.
-
-## Backend Follow-ups
-
-The `be-pawfund` backend still targets the factory design. Required changes:
-
-- `internal/infra/blockchain/factory_campaign_deployer.go` and `abi/campaign_factory.json`: call
-  `Pawfund.createCampaign`. `CampaignCreated` no longer contains a campaign contract address.
-- Campaign identity: the `/v1/campaigns/{address}` routes and the unique
-  `campaigns.contract_address` column must move to the campaign id, because every campaign shares
-  the Pawfund address.
-- Add the webhook receiver that verifies the signature and fills `blockchain_events`, `donations`,
-  `withdrawals`, and `refunds`, and updates `raised_amount` and `donor_count`.
-- `verify-basescan.sh` still points at the old factory and campaign addresses.
