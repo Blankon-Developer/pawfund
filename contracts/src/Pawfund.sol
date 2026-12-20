@@ -67,7 +67,7 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
 
     mapping(bytes16 campaignId => Campaign campaign) internal _campaigns;
     mapping(bytes16 campaignId => mapping(address donor => uint256 amount)) public donatedAmount;
-    mapping(bytes16 campaignId => mapping(address donor => uint256 amount)) public refundedAmount;
+    mapping(bytes16 campaignId => mapping(address donor => bool claimed)) public refundClaimed;
 
     constructor(IERC20 usdc_, address admin, address operator, uint48 adminTransferDelay)
         AccessControlDefaultAdminRules(adminTransferDelay, admin)
@@ -149,11 +149,14 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
         if (msg.sender != campaign.fundraiser) {
             revert UnauthorizedFundraiser(msg.sender);
         }
+        if (campaign.cancelled) {
+            revert CampaignIsCancelled();
+        }
         if (amount == 0) {
             revert ZeroAmount();
         }
 
-        uint256 available = _withdrawableBalance(campaign);
+        uint256 available = uint256(campaign.totalDonated) - uint256(campaign.totalWithdrawn);
         if (amount > available) {
             revert InsufficientBalance(available, amount);
         }
@@ -193,12 +196,12 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
             revert RefundsNotEnabled();
         }
 
-        uint256 amount = donatedAmount[campaignId][msg.sender] - refundedAmount[campaignId][msg.sender];
+        uint256 amount = refundClaimed[campaignId][msg.sender] ? 0 : donatedAmount[campaignId][msg.sender];
         if (amount == 0) {
             revert NoRefundAvailable(msg.sender);
         }
 
-        refundedAmount[campaignId][msg.sender] += amount;
+        refundClaimed[campaignId][msg.sender] = true;
         campaign.totalRefunded += amount.toUint128();
         totalAllocated -= amount;
         usdc.safeTransfer(msg.sender, amount);
@@ -247,15 +250,16 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
     }
 
     function withdrawableBalance(bytes16 campaignId) external view returns (uint256) {
-        return _withdrawableBalance(_existingCampaign(campaignId));
+        Campaign storage campaign = _existingCampaign(campaignId);
+        return campaign.cancelled ? 0 : uint256(campaign.totalDonated) - uint256(campaign.totalWithdrawn);
     }
 
     function refundableAmount(bytes16 campaignId, address donor) external view returns (uint256) {
         Campaign storage campaign = _existingCampaign(campaignId);
-        if (!campaign.cancelled) {
+        if (!campaign.cancelled || refundClaimed[campaignId][donor]) {
             return 0;
         }
-        return donatedAmount[campaignId][donor] - refundedAmount[campaignId][donor];
+        return donatedAmount[campaignId][donor];
     }
 
     function refundLiability(bytes16 campaignId) external view returns (uint256) {
@@ -279,9 +283,5 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
         return campaign.cancelled
             ? uint256(campaign.totalDonated) - uint256(campaign.totalRefunded)
             : uint256(campaign.totalDonated) - uint256(campaign.totalWithdrawn);
-    }
-
-    function _withdrawableBalance(Campaign storage campaign) internal view returns (uint256) {
-        return campaign.cancelled ? 0 : uint256(campaign.totalDonated) - uint256(campaign.totalWithdrawn);
     }
 }

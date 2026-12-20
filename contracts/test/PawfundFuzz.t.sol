@@ -51,7 +51,7 @@ contract PawfundFuzzTest is PawfundTestBase {
         Pawfund.Campaign memory campaign = pawfund.getCampaign(CAMPAIGN_ID);
         assertEq(campaign.totalRefunded, donation);
         assertEq(pawfund.campaignBalance(CAMPAIGN_ID), 0);
-        assertEq(pawfund.refundedAmount(CAMPAIGN_ID, donor), donation);
+        assertTrue(pawfund.refundClaimed(CAMPAIGN_ID, donor));
         assertEq(pawfund.refundLiability(CAMPAIGN_ID), 0);
         assertEq(pawfund.totalAllocated(), 0);
     }

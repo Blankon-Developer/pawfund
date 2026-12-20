@@ -112,13 +112,13 @@ contract PawfundRefundTest is PawfundTestBase {
         pawfund.donate(CAMPAIGN_ID, 1e6);
     }
 
-    function test_RevertWhen_WithdrawingReservedRefunds() external {
+    function test_RevertWhen_WithdrawingAfterCancellation() external {
         _donate(CAMPAIGN_ID, donor, 100e6);
 
         vm.prank(fundraiser);
         pawfund.cancelCampaign(CAMPAIGN_ID);
 
-        vm.expectRevert(abi.encodeWithSelector(Pawfund.InsufficientBalance.selector, 0, 1));
+        vm.expectRevert(Pawfund.CampaignIsCancelled.selector);
         vm.prank(fundraiser);
         pawfund.withdraw(CAMPAIGN_ID, 1);
     }
@@ -139,7 +139,7 @@ contract PawfundRefundTest is PawfundTestBase {
         Pawfund.Campaign memory campaign = pawfund.getCampaign(CAMPAIGN_ID);
         assertEq(usdc.balanceOf(donor), DONOR_BALANCE);
         assertEq(pawfund.donatedAmount(CAMPAIGN_ID, donor), 250e6);
-        assertEq(pawfund.refundedAmount(CAMPAIGN_ID, donor), 250e6);
+        assertTrue(pawfund.refundClaimed(CAMPAIGN_ID, donor));
         assertEq(pawfund.refundableAmount(CAMPAIGN_ID, donor), 0);
         assertEq(campaign.totalRefunded, 250e6);
         assertEq(pawfund.campaignBalance(CAMPAIGN_ID), 0);
@@ -284,7 +284,7 @@ contract PawfundRefundTest is PawfundTestBase {
         pawfund.claimRefund(CAMPAIGN_ID);
 
         Pawfund.Campaign memory campaign = pawfund.getCampaign(CAMPAIGN_ID);
-        assertEq(pawfund.refundedAmount(CAMPAIGN_ID, donor), 0);
+        assertFalse(pawfund.refundClaimed(CAMPAIGN_ID, donor));
         assertEq(campaign.totalRefunded, 0);
         assertEq(pawfund.campaignBalance(CAMPAIGN_ID), amount);
         assertEq(pawfund.refundableAmount(CAMPAIGN_ID, donor), amount);
