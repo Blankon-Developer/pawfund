@@ -14,6 +14,7 @@ contract PawfundHandler is Test {
     MockUSDC internal immutable usdc;
     address internal immutable admin;
     address internal immutable recoveryRecipient;
+    address internal immutable relayer;
 
     bytes16[] internal campaignIds;
     address[] internal donors;
@@ -33,6 +34,7 @@ contract PawfundHandler is Test {
         usdc = usdc_;
         admin = admin_;
         recoveryRecipient = makeAddr("recoveryRecipient");
+        relayer = makeAddr("relayer");
         campaignIds = campaignIds_;
         donors = donors_;
     }
@@ -46,12 +48,35 @@ contract PawfundHandler is Test {
         }
 
         address donor = donors[donorSeed % donors.length];
-        amount = bound(amount, 1, MAX_AMOUNT);
+        amount = bound(amount, pawfund.MIN_DONATION(), MAX_AMOUNT);
         usdc.mint(donor, amount);
 
         vm.startPrank(donor);
         usdc.approve(address(pawfund), amount);
         pawfund.donate(campaignId, amount);
+        vm.stopPrank();
+
+        if (!ghostDonated[campaignId][donor]) {
+            ghostDonated[campaignId][donor] = true;
+            ghostDonorCount[campaignId] += 1;
+        }
+    }
+
+    function donateFor(uint256 campaignSeed, uint256 donorSeed, uint256 amount) external {
+        bytes16 campaignId = _campaignId(campaignSeed);
+        Pawfund.Campaign memory campaign = pawfund.getCampaign(campaignId);
+        // forge-lint: disable-next-line(block-timestamp)
+        if (campaign.cancelled || block.timestamp >= campaign.endAt) {
+            return;
+        }
+
+        address donor = donors[donorSeed % donors.length];
+        amount = bound(amount, pawfund.MIN_DONATION(), MAX_AMOUNT);
+        usdc.mint(relayer, amount);
+
+        vm.startPrank(relayer);
+        usdc.approve(address(pawfund), amount);
+        pawfund.donateFor(campaignId, donor, amount);
         vm.stopPrank();
 
         if (!ghostDonated[campaignId][donor]) {

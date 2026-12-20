@@ -37,6 +37,8 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
     error CampaignAlreadyExists(bytes16 campaignId);
     error CampaignNotFound(bytes16 campaignId);
     error ZeroAmount();
+    error DonationBelowMinimum(uint256 minimum, uint256 provided);
+    error InvalidDonor();
     error AmountExceedsMax(uint256 max, uint256 value);
     error CampaignClosed(uint256 endAt);
     error UnauthorizedFundraiser(address caller);
@@ -60,6 +62,7 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
     event TokenRecovered(address indexed token, address indexed to, uint256 amount);
 
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
+    uint256 public constant MIN_DONATION = 1e6;
     uint256 public constant MAX_SUPPORTED_VALUE = (1 << 63) - 1;
 
     IERC20 public immutable usdc;
@@ -115,33 +118,15 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
     }
 
     function donate(bytes16 campaignId, uint256 amount) external nonReentrant whenNotPaused {
-        Campaign storage campaign = _existingCampaign(campaignId);
-        if (campaign.cancelled) {
-            revert CampaignIsCancelled();
-        }
-        if (amount == 0) {
-            revert ZeroAmount();
-        }
-        // forge-lint: disable-next-line(block-timestamp)
-        if (block.timestamp >= campaign.endAt) {
-            revert CampaignClosed(campaign.endAt);
-        }
+        _donate(campaignId, msg.sender, amount);
+    }
 
-        uint256 newTotalDonated = uint256(campaign.totalDonated) + amount;
-        if (newTotalDonated > MAX_SUPPORTED_VALUE) {
-            revert AmountExceedsMax(MAX_SUPPORTED_VALUE, newTotalDonated);
+    /// @notice Donate USDC on behalf of `donor`, who receives donation credit and refund rights.
+    function donateFor(bytes16 campaignId, address donor, uint256 amount) external nonReentrant whenNotPaused {
+        if (donor == address(0) || donor == address(this)) {
+            revert InvalidDonor();
         }
-
-        mapping(address donor => uint256 amount) storage donations = donatedAmount[campaignId];
-        if (donations[msg.sender] == 0) {
-            campaign.donorCount += 1;
-        }
-        donations[msg.sender] += amount;
-        campaign.totalDonated = newTotalDonated.toUint128();
-        totalAllocated += amount;
-        usdc.safeTransferFrom(msg.sender, address(this), amount);
-
-        emit DonationReceived(campaignId, msg.sender, amount, newTotalDonated, campaign.donorCount);
+        _donate(campaignId, donor, amount);
     }
 
     function withdraw(bytes16 campaignId, uint256 amount) external nonReentrant {
@@ -270,6 +255,39 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
     function unallocatedBalance() public view returns (uint256) {
         uint256 held = usdc.balanceOf(address(this));
         return held > totalAllocated ? held - totalAllocated : 0;
+    }
+
+    function _donate(bytes16 campaignId, address donor, uint256 amount) internal {
+        Campaign storage campaign = _existingCampaign(campaignId);
+        if (campaign.cancelled) {
+            revert CampaignIsCancelled();
+        }
+        if (amount == 0) {
+            revert ZeroAmount();
+        }
+        if (amount < MIN_DONATION) {
+            revert DonationBelowMinimum(MIN_DONATION, amount);
+        }
+        // forge-lint: disable-next-line(block-timestamp)
+        if (block.timestamp >= campaign.endAt) {
+            revert CampaignClosed(campaign.endAt);
+        }
+
+        uint256 newTotalDonated = uint256(campaign.totalDonated) + amount;
+        if (newTotalDonated > MAX_SUPPORTED_VALUE) {
+            revert AmountExceedsMax(MAX_SUPPORTED_VALUE, newTotalDonated);
+        }
+
+        mapping(address account => uint256 donated) storage donations = donatedAmount[campaignId];
+        if (donations[donor] == 0) {
+            campaign.donorCount += 1;
+        }
+        donations[donor] += amount;
+        campaign.totalDonated = newTotalDonated.toUint128();
+        totalAllocated += amount;
+        usdc.safeTransferFrom(msg.sender, address(this), amount);
+
+        emit DonationReceived(campaignId, donor, amount, newTotalDonated, campaign.donorCount);
     }
 
     function _existingCampaign(bytes16 campaignId) internal view returns (Campaign storage campaign) {

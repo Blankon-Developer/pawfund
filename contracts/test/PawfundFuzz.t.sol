@@ -11,7 +11,7 @@ contract PawfundFuzzTest is PawfundTestBase {
     }
 
     function testFuzz_Donate(uint64 rawAmount) external {
-        uint256 amount = bound(uint256(rawAmount), 1, pawfund.MAX_SUPPORTED_VALUE());
+        uint256 amount = bound(uint256(rawAmount), pawfund.MIN_DONATION(), pawfund.MAX_SUPPORTED_VALUE());
         usdc.mint(donor, amount);
 
         _donate(CAMPAIGN_ID, donor, amount);
@@ -23,7 +23,7 @@ contract PawfundFuzzTest is PawfundTestBase {
     }
 
     function testFuzz_PartialWithdrawal(uint64 rawDonation, uint64 rawWithdrawal) external {
-        uint256 donation = bound(uint256(rawDonation), 1, pawfund.MAX_SUPPORTED_VALUE());
+        uint256 donation = bound(uint256(rawDonation), pawfund.MIN_DONATION(), pawfund.MAX_SUPPORTED_VALUE());
         uint256 withdrawal = bound(uint256(rawWithdrawal), 1, donation);
         usdc.mint(donor, donation);
         _donate(CAMPAIGN_ID, donor, donation);
@@ -39,7 +39,7 @@ contract PawfundFuzzTest is PawfundTestBase {
     }
 
     function testFuzz_ClaimFullRefund(uint64 rawDonation) external {
-        uint256 donation = bound(uint256(rawDonation), 1, pawfund.MAX_SUPPORTED_VALUE());
+        uint256 donation = bound(uint256(rawDonation), pawfund.MIN_DONATION(), pawfund.MAX_SUPPORTED_VALUE());
         usdc.mint(donor, donation);
         _donate(CAMPAIGN_ID, donor, donation);
 
@@ -61,9 +61,10 @@ contract PawfundFuzzTest is PawfundTestBase {
         uint64 rawSecondDonation,
         uint64 rawWithdrawal
     ) external {
+        uint256 min = pawfund.MIN_DONATION();
         uint256 halfMax = pawfund.MAX_SUPPORTED_VALUE() / 2;
-        uint256 firstDonation = bound(uint256(rawFirstDonation), 1, halfMax);
-        uint256 secondDonation = bound(uint256(rawSecondDonation), 1, halfMax);
+        uint256 firstDonation = bound(uint256(rawFirstDonation), min, halfMax);
+        uint256 secondDonation = bound(uint256(rawSecondDonation), min, halfMax);
         uint256 withdrawal = bound(uint256(rawWithdrawal), 1, firstDonation + secondDonation);
         usdc.mint(donor, firstDonation);
         usdc.mint(secondDonor, secondDonation);
