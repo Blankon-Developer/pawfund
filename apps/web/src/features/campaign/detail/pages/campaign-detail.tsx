@@ -1,0 +1,99 @@
+"use client"
+
+import { BackButton } from "@/components/back-button"
+import { MainContainer } from "@/components/main-container"
+import { H3, Text } from "@/components/typography"
+import { Button } from "@/shadcn-ui/button"
+import { Separator } from "@/shadcn-ui/separator"
+import { formatDate } from "@/utils/format-date"
+import { maskAddress } from "@/utils/mask-address"
+import { ArrowLeftIcon, FlagIcon, TelescopeIcon } from "lucide-react"
+import Link from "next/link"
+import { CampaignDetailData } from "../../_shared/types"
+import { CampaignImage } from "../components/campaign-image"
+import { CampaignStory } from "../components/campaign-story"
+import { DonationField } from "../components/donation-field"
+import { Donors } from "../components/donors"
+import { FloatingDonationField } from "../components/floating-donation-field"
+import { Fundraiser } from "../components/fundraiser"
+import { MoreCampaignsSection } from "../components/more-campaigns-section"
+
+function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
+  return (
+    <MainContainer className="mt-6 px-1">
+      <div className="flex items-center gap-1">
+        <BackButton size={"icon"} className="-ml-3">
+          <ArrowLeftIcon strokeWidth={2.5} />
+        </BackButton>
+        <H3>{campaign.title}</H3>
+      </div>
+
+      <div className="relative mt-3 flex flex-col gap-6 lg:flex-row">
+        {/*  */}
+        <div className="flex-2 space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Created at {formatDate(campaign.createdAt)}
+          </p>
+
+          <CampaignImage isLoading={false} imageUrl={campaign.imageUrl} />
+
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-muted-foreground sm:hidden">
+              {maskAddress(campaign.contractAddress, 6)}
+            </p>
+            <p className="hidden text-sm text-muted-foreground sm:block">
+              {campaign.contractAddress}
+            </p>
+            <Link
+              target="_blank"
+              href={`https://eth-sepolia.blockscout.com/address/${campaign.contractAddress}`}
+              className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
+            >
+              <TelescopeIcon size={16} />
+              <p className="text-sm font-medium underline">View in Explorer</p>
+            </Link>
+          </div>
+
+          <Text>{campaign.shortDescription}</Text>
+
+          <Fundraiser
+            imageUrl={campaign.fundraiser.imageUrl}
+            name={campaign.fundraiser.name}
+            address={maskAddress(campaign.fundraiser.address, 6)}
+          />
+          <Separator />
+          <CampaignStory story={campaign.story} />
+          <Separator />
+          <Donors contractAddress={campaign.contractAddress} />
+          {/* <Separator /> */}
+          {/* Floating donation field for mobile */}
+          <FloatingDonationField
+            contractAddress={campaign.contractAddress}
+            raisedAmount={campaign.raisedAmount}
+            donorCount={campaign.donorCount}
+            goalAmount={campaign.goalAmount}
+            endAt={campaign.endAt}
+            className="lg:hidden"
+          />
+          <Button variant={"ghost"}>
+            <FlagIcon /> Report This Campaign
+          </Button>
+        </div>
+        {/*  */}
+        <div className="hidden flex-[1.4] pt-8.5 lg:block">
+          <DonationField
+            contractAddress={campaign.contractAddress}
+            raisedAmount={campaign.raisedAmount}
+            donorCount={campaign.donorCount}
+            goalAmount={campaign.goalAmount}
+            endAt={campaign.endAt}
+          />
+        </div>
+      </div>
+
+      <MoreCampaignsSection />
+    </MainContainer>
+  )
+}
+
+export { CampaignDetailPage }
