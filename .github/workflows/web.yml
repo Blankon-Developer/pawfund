@@ -1,0 +1,53 @@
+name: Web
+
+permissions: {}
+
+on:
+  push:
+    paths:
+      - "apps/web/**"
+      - ".github/workflows/web.yml"
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: Next.js project
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      # Placeholders that satisfy src/lib/env.ts. Nothing here is deployed.
+      IMAGES_REMOTE_PATTERNS: "https://images.example.com"
+      NEXT_PUBLIC_MOCK_SERVER: "false"
+      NEXT_PUBLIC_BASE_API_URL: "https://api.example.com"
+      NEXT_PUBLIC_BASE_URL: "https://example.com"
+      NEXT_PUBLIC_REOWN_PROJECT_ID: "ci-placeholder"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run ESLint
+        run: bun run lint
+
+      - name: Build
+        run: bun run build
+
+      # The build generates next-env.d.ts and the route types that tsc needs.
+      - name: Run typecheck
+        run: bun run typecheck
