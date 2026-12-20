@@ -79,8 +79,7 @@ contract PawfundHandler is Test {
             return;
         }
 
-        uint256 liability = pawfund.refundLiability(campaignId);
-        uint256 shortfall = liability > campaign.balance ? liability - campaign.balance : 0;
+        uint256 shortfall = campaign.totalWithdrawn;
         uint256 fundraiserBalance = usdc.balanceOf(campaign.fundraiser);
         if (fundraiserBalance < shortfall) {
             usdc.mint(campaign.fundraiser, shortfall - fundraiserBalance);

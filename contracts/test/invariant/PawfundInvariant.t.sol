@@ -51,7 +51,7 @@ contract PawfundInvariantTest is Test {
     function invariant_TotalAllocatedEqualsSumOfCampaignBalances() external view {
         uint256 sum;
         for (uint256 i = 0; i < campaignIds.length; ++i) {
-            sum += pawfund.getCampaign(campaignIds[i]).balance;
+            sum += pawfund.campaignBalance(campaignIds[i]);
         }
         assertEq(pawfund.totalAllocated(), sum);
     }
@@ -61,7 +61,7 @@ contract PawfundInvariantTest is Test {
             bytes16 campaignId = campaignIds[i];
             Pawfund.Campaign memory campaign = pawfund.getCampaign(campaignId);
             assertEq(
-                campaign.balance + campaign.totalWithdrawn + campaign.totalRefunded,
+                pawfund.campaignBalance(campaignId) + campaign.totalWithdrawn + campaign.totalRefunded,
                 campaign.totalDonated + handler.ghostShortfallFunded(campaignId)
             );
         }
@@ -72,7 +72,7 @@ contract PawfundInvariantTest is Test {
             bytes16 campaignId = campaignIds[i];
             Pawfund.Campaign memory campaign = pawfund.getCampaign(campaignId);
             if (campaign.cancelled) {
-                assertEq(campaign.balance, pawfund.refundLiability(campaignId));
+                assertEq(pawfund.campaignBalance(campaignId), pawfund.refundLiability(campaignId));
                 assertEq(pawfund.withdrawableBalance(campaignId), 0);
             }
         }

@@ -57,7 +57,7 @@ contract PawfundCreateTest is PawfundTestBase {
         assertEq(campaign.totalDonated, 0);
         assertEq(campaign.totalWithdrawn, 0);
         assertEq(campaign.totalRefunded, 0);
-        assertEq(campaign.balance, 0);
+        assertEq(pawfund.campaignBalance(CAMPAIGN_ID), 0);
         assertEq(campaign.donorCount, 0);
     }
 
@@ -145,10 +145,26 @@ contract PawfundCreateTest is PawfundTestBase {
         pawfund.createCampaign(CAMPAIGN_ID, fundraiser, 0, END_AT);
     }
 
+    function test_RevertWhen_GoalAmountExceedsMax() external {
+        uint256 tooLarge = pawfund.MAX_SUPPORTED_VALUE() + 1;
+
+        vm.expectRevert(Pawfund.InvalidGoalAmount.selector);
+        vm.prank(operator);
+        pawfund.createCampaign(CAMPAIGN_ID, fundraiser, tooLarge, END_AT);
+    }
+
     function test_RevertWhen_EndAtIsNotInFuture() external {
         vm.expectRevert(abi.encodeWithSelector(Pawfund.InvalidEndAt.selector, START_AT));
         vm.prank(operator);
         pawfund.createCampaign(CAMPAIGN_ID, fundraiser, GOAL_AMOUNT, START_AT);
+    }
+
+    function test_RevertWhen_EndAtExceedsMax() external {
+        uint256 tooLarge = pawfund.MAX_SUPPORTED_VALUE() + 1;
+
+        vm.expectRevert(abi.encodeWithSelector(Pawfund.InvalidEndAt.selector, tooLarge));
+        vm.prank(operator);
+        pawfund.createCampaign(CAMPAIGN_ID, fundraiser, GOAL_AMOUNT, tooLarge);
     }
 
     function test_RevertWhen_GettingUnknownCampaign() external {

@@ -8,23 +8,24 @@ import {IERC20} from "@openzeppelin-contracts-5.6.1/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin-contracts-5.6.1/token/ERC20/utils/SafeERC20.sol";
 import {Pausable} from "@openzeppelin-contracts-5.6.1/utils/Pausable.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin-contracts-5.6.1/utils/ReentrancyGuardTransient.sol";
+import {SafeCast} from "@openzeppelin-contracts-5.6.1/utils/math/SafeCast.sol";
 
 /// @title Pawfund
 /// @notice Single-contract USDC donation escrow keyed by `bytes16` campaign UUIDs.
 /// @dev Pausing only halts campaign creation and donations; withdrawals, cancellations, and refunds stay open.
 contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
+    using SafeCast for uint256;
 
     struct Campaign {
         address fundraiser;
         bool cancelled;
-        uint256 goalAmount;
-        uint256 endAt;
-        uint256 totalDonated;
-        uint256 totalWithdrawn;
-        uint256 totalRefunded;
-        uint256 balance;
-        uint256 donorCount;
+        uint64 endAt;
+        uint128 goalAmount;
+        uint128 totalDonated;
+        uint128 totalWithdrawn;
+        uint128 totalRefunded;
+        uint64 donorCount;
     }
 
     error InvalidUSDC(address token);
@@ -36,6 +37,7 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
     error CampaignAlreadyExists(bytes16 campaignId);
     error CampaignNotFound(bytes16 campaignId);
     error ZeroAmount();
+    error AmountExceedsMax(uint256 max, uint256 value);
     error CampaignClosed(uint256 endAt);
     error UnauthorizedFundraiser(address caller);
     error InsufficientBalance(uint256 available, uint256 requested);
@@ -58,6 +60,7 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
     event TokenRecovered(address indexed token, address indexed to, uint256 amount);
 
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
+    uint256 public constant MAX_SUPPORTED_VALUE = (1 << 63) - 1;
 
     IERC20 public immutable usdc;
     uint256 public totalAllocated;
@@ -96,17 +99,17 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
         if (fundraiser == address(0) || fundraiser == address(this)) {
             revert InvalidFundraiser();
         }
-        if (goalAmount == 0) {
+        if (goalAmount == 0 || goalAmount > MAX_SUPPORTED_VALUE) {
             revert InvalidGoalAmount();
         }
         // forge-lint: disable-next-line(block-timestamp)
-        if (endAt <= block.timestamp) {
+        if (endAt <= block.timestamp || endAt > MAX_SUPPORTED_VALUE) {
             revert InvalidEndAt(endAt);
         }
 
         campaign.fundraiser = fundraiser;
-        campaign.goalAmount = goalAmount;
-        campaign.endAt = endAt;
+        campaign.endAt = endAt.toUint64();
+        campaign.goalAmount = goalAmount.toUint128();
 
         emit CampaignCreated(campaignId, fundraiser, goalAmount, endAt);
     }
@@ -124,17 +127,21 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
             revert CampaignClosed(campaign.endAt);
         }
 
+        uint256 newTotalDonated = uint256(campaign.totalDonated) + amount;
+        if (newTotalDonated > MAX_SUPPORTED_VALUE) {
+            revert AmountExceedsMax(MAX_SUPPORTED_VALUE, newTotalDonated);
+        }
+
         mapping(address donor => uint256 amount) storage donations = donatedAmount[campaignId];
         if (donations[msg.sender] == 0) {
             campaign.donorCount += 1;
         }
         donations[msg.sender] += amount;
-        campaign.totalDonated += amount;
-        campaign.balance += amount;
+        campaign.totalDonated = newTotalDonated.toUint128();
         totalAllocated += amount;
         usdc.safeTransferFrom(msg.sender, address(this), amount);
 
-        emit DonationReceived(campaignId, msg.sender, amount, campaign.totalDonated, campaign.donorCount);
+        emit DonationReceived(campaignId, msg.sender, amount, newTotalDonated, campaign.donorCount);
     }
 
     function withdraw(bytes16 campaignId, uint256 amount) external nonReentrant {
@@ -151,8 +158,7 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
             revert InsufficientBalance(available, amount);
         }
 
-        campaign.totalWithdrawn += amount;
-        campaign.balance -= amount;
+        campaign.totalWithdrawn += amount.toUint128();
         totalAllocated -= amount;
         usdc.safeTransfer(msg.sender, amount);
 
@@ -174,7 +180,6 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
 
         campaign.cancelled = true;
         if (shortfall > 0) {
-            campaign.balance = liability;
             totalAllocated += shortfall;
             usdc.safeTransferFrom(msg.sender, address(this), shortfall);
         }
@@ -194,8 +199,7 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
         }
 
         refundedAmount[campaignId][msg.sender] += amount;
-        campaign.totalRefunded += amount;
-        campaign.balance -= amount;
+        campaign.totalRefunded += amount.toUint128();
         totalAllocated -= amount;
         usdc.safeTransfer(msg.sender, amount);
 
@@ -238,6 +242,10 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
         return _existingCampaign(campaignId);
     }
 
+    function campaignBalance(bytes16 campaignId) external view returns (uint256) {
+        return _campaignBalance(_existingCampaign(campaignId));
+    }
+
     function withdrawableBalance(bytes16 campaignId) external view returns (uint256) {
         return _withdrawableBalance(_existingCampaign(campaignId));
     }
@@ -252,7 +260,7 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
 
     function refundLiability(bytes16 campaignId) external view returns (uint256) {
         Campaign storage campaign = _existingCampaign(campaignId);
-        return campaign.totalDonated - campaign.totalRefunded;
+        return uint256(campaign.totalDonated) - uint256(campaign.totalRefunded);
     }
 
     function unallocatedBalance() public view returns (uint256) {
@@ -267,7 +275,13 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
         }
     }
 
+    function _campaignBalance(Campaign storage campaign) internal view returns (uint256) {
+        return campaign.cancelled
+            ? uint256(campaign.totalDonated) - uint256(campaign.totalRefunded)
+            : uint256(campaign.totalDonated) - uint256(campaign.totalWithdrawn);
+    }
+
     function _withdrawableBalance(Campaign storage campaign) internal view returns (uint256) {
-        return campaign.cancelled ? 0 : campaign.balance;
+        return campaign.cancelled ? 0 : uint256(campaign.totalDonated) - uint256(campaign.totalWithdrawn);
     }
 }
