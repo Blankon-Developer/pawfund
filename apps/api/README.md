@@ -72,7 +72,7 @@ local development. Set `DEPLOYMENT_MODE=live` with RPC, the Pawfund contract
 address, and the operator private key to call
 `Pawfund.createCampaign(bytes16,address,uint256,uint256)` on Base Sepolia.
 
-Every campaign lives in the single `Pawfund` contract from `sc-pawfund-monolith`
+Every campaign lives in the single `Pawfund` contract from [`contracts/`](../../contracts)
 and is keyed by its backend UUID encoded as `bytes16`, so all campaigns share
 `PAWFUND_ADDRESS` as their `contractAddress`.
 

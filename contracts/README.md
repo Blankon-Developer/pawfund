@@ -1,7 +1,8 @@
 # Pawfund Smart Contracts (Monolith)
 
-Pawfund is a USDC-based crowdfunding system for animal donations on Base. This repository replaces
-the factory design in `sc-pawfund` (one `PawfundCampaign` contract per campaign) with a single
+Pawfund is a USDC-based crowdfunding system for animal donations on Base. This project replaces the
+factory design in [`sc-pawfund`](https://github.com/Blankon-Developer/sc-pawfund) (one
+`PawfundCampaign` contract per campaign, also kept in this folder's git history) with a single
 `Pawfund` contract that registers every campaign, holds every donation, and keeps a separate ledger
 per campaign.
 

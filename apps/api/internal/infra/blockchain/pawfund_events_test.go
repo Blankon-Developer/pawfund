@@ -16,7 +16,7 @@ import (
 const (
 	testPawfundAddress = "0x64bD5192cB735CB25C082Db33730691E428fb9AB"
 	testTxHash         = "0x9f1b6f0c2a4e3d5b7c8a9e0f1d2c3b4a5968778695a4b3c2d1e0f9a8b7c6d5e4"
-	// Topics pinned by sc-pawfund-monolith test/PawfundEventLayout.t.sol and its README.
+	// Topics pinned by contracts/test/PawfundEventLayout.t.sol and contracts/README.md.
 	topicCampaignCreated   = "0x54b88267d5ee35034d67f1aad6c59450c8b5bd1561c46240e9490c16b2abdc3f"
 	topicDonationReceived  = "0xdcb3618989129c8f18bc80a0a28ac23c551b2f6e82f90956c59eb5c76d31411d"
 	topicWithdrawal        = "0x9dd7b7e41e0c0752279bb9f9c4d8e5a04c96e5b0a4f60f5e863e7807ee05d011"

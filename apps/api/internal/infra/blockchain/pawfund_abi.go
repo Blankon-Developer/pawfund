@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// pawfundABIJSON is `forge inspect Pawfund abi --json` from sc-pawfund-monolith.
+// pawfundABIJSON is `forge inspect Pawfund abi --json` from contracts/ at the repository root.
 //
 //go:embed abi/pawfund.json
 var pawfundABIJSON []byte
