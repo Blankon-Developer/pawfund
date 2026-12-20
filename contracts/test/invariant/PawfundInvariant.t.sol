@@ -72,7 +72,8 @@ contract PawfundInvariantTest is Test {
             bytes16 campaignId = campaignIds[i];
             Pawfund.Campaign memory campaign = pawfund.getCampaign(campaignId);
             if (campaign.cancelled) {
-                assertGe(campaign.balance, pawfund.refundLiability(campaignId));
+                assertEq(campaign.balance, pawfund.refundLiability(campaignId));
+                assertEq(pawfund.withdrawableBalance(campaignId), 0);
             }
         }
     }

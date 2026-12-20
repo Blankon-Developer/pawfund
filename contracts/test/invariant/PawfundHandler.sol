@@ -6,10 +6,8 @@ import {Test} from "forge-std-1.16.2/src/Test.sol";
 import {Pawfund} from "../../src/Pawfund.sol";
 import {MockUSDC} from "../mocks/MockUSDC.sol";
 
-/// @dev Drives random sequences of user and admin actions across several campaigns.
 contract PawfundHandler is Test {
     uint256 internal constant MAX_AMOUNT = 1_000_000e6;
-    /// @dev Cancellation is permanent, so only a small share of `cancel` calls go through.
     uint256 internal constant CANCEL_CHANCE_PERCENT = 5;
 
     Pawfund internal immutable pawfund;
