@@ -1,0 +1,5 @@
+# Each project keeps its own .gitignore. Only repository-wide patterns belong here.
+.DS_Store
+.env
+.env.*
+!.env.example
