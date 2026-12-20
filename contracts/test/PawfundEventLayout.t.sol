@@ -76,7 +76,7 @@ contract PawfundEventLayoutTest is PawfundTestBase {
         assertEq(log.data, abi.encode(5e6));
     }
 
-    function _assertLog(bytes32 topic, address account, bytes memory data) internal {
+    function _assertLog(bytes32 topic, address account, bytes memory data) internal view {
         Vm.Log memory log = _lastPawfundLog();
         assertEq(log.topics.length, 3);
         assertEq(log.topics[0], topic);
@@ -85,7 +85,7 @@ contract PawfundEventLayoutTest is PawfundTestBase {
         assertEq(log.data, data);
     }
 
-    function _lastPawfundLog() internal returns (Vm.Log memory log) {
+    function _lastPawfundLog() internal view returns (Vm.Log memory) {
         Vm.Log[] memory logs = vm.getRecordedLogs();
         for (uint256 i = logs.length; i > 0; --i) {
             if (logs[i - 1].emitter == address(pawfund)) {

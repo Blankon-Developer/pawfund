@@ -53,7 +53,7 @@ contract PawfundRecoverTest is PawfundTestBase {
 
         assertEq(usdc.balanceOf(treasury), 75e6);
         assertEq(pawfund.unallocatedBalance(), 0);
-        assertEq(pawfund.getCampaign(CAMPAIGN_ID).balance, 500e6);
+        assertEq(pawfund.campaignBalance(CAMPAIGN_ID), 500e6);
         assertEq(usdc.balanceOf(address(pawfund)), 500e6);
     }
 

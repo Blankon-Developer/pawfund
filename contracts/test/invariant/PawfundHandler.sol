@@ -6,16 +6,15 @@ import {Test} from "forge-std-1.16.2/src/Test.sol";
 import {Pawfund} from "../../src/Pawfund.sol";
 import {MockUSDC} from "../mocks/MockUSDC.sol";
 
-/// @dev Drives random sequences of user and admin actions across several campaigns.
 contract PawfundHandler is Test {
     uint256 internal constant MAX_AMOUNT = 1_000_000e6;
-    /// @dev Cancellation is permanent, so only a small share of `cancel` calls go through.
     uint256 internal constant CANCEL_CHANCE_PERCENT = 5;
 
     Pawfund internal immutable pawfund;
     MockUSDC internal immutable usdc;
     address internal immutable admin;
     address internal immutable recoveryRecipient;
+    address internal immutable relayer;
 
     bytes16[] internal campaignIds;
     address[] internal donors;
@@ -35,6 +34,7 @@ contract PawfundHandler is Test {
         usdc = usdc_;
         admin = admin_;
         recoveryRecipient = makeAddr("recoveryRecipient");
+        relayer = makeAddr("relayer");
         campaignIds = campaignIds_;
         donors = donors_;
     }
@@ -48,12 +48,35 @@ contract PawfundHandler is Test {
         }
 
         address donor = donors[donorSeed % donors.length];
-        amount = bound(amount, 1, MAX_AMOUNT);
+        amount = bound(amount, pawfund.MIN_DONATION(), MAX_AMOUNT);
         usdc.mint(donor, amount);
 
         vm.startPrank(donor);
         usdc.approve(address(pawfund), amount);
         pawfund.donate(campaignId, amount);
+        vm.stopPrank();
+
+        if (!ghostDonated[campaignId][donor]) {
+            ghostDonated[campaignId][donor] = true;
+            ghostDonorCount[campaignId] += 1;
+        }
+    }
+
+    function donateFor(uint256 campaignSeed, uint256 donorSeed, uint256 amount) external {
+        bytes16 campaignId = _campaignId(campaignSeed);
+        Pawfund.Campaign memory campaign = pawfund.getCampaign(campaignId);
+        // forge-lint: disable-next-line(block-timestamp)
+        if (campaign.cancelled || block.timestamp >= campaign.endAt) {
+            return;
+        }
+
+        address donor = donors[donorSeed % donors.length];
+        amount = bound(amount, pawfund.MIN_DONATION(), MAX_AMOUNT);
+        usdc.mint(relayer, amount);
+
+        vm.startPrank(relayer);
+        usdc.approve(address(pawfund), amount);
+        pawfund.donateFor(campaignId, donor, amount);
         vm.stopPrank();
 
         if (!ghostDonated[campaignId][donor]) {
@@ -81,8 +104,7 @@ contract PawfundHandler is Test {
             return;
         }
 
-        uint256 liability = pawfund.refundLiability(campaignId);
-        uint256 shortfall = liability > campaign.balance ? liability - campaign.balance : 0;
+        uint256 shortfall = campaign.totalWithdrawn;
         uint256 fundraiserBalance = usdc.balanceOf(campaign.fundraiser);
         if (fundraiserBalance < shortfall) {
             usdc.mint(campaign.fundraiser, shortfall - fundraiserBalance);

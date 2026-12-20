@@ -7,36 +7,25 @@ import {
 import {IERC20} from "@openzeppelin-contracts-5.6.1/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin-contracts-5.6.1/token/ERC20/utils/SafeERC20.sol";
 import {Pausable} from "@openzeppelin-contracts-5.6.1/utils/Pausable.sol";
-import {ReentrancyGuard} from "@openzeppelin-contracts-5.6.1/utils/ReentrancyGuard.sol";
+import {ReentrancyGuardTransient} from "@openzeppelin-contracts-5.6.1/utils/ReentrancyGuardTransient.sol";
+import {SafeCast} from "@openzeppelin-contracts-5.6.1/utils/math/SafeCast.sol";
 
 /// @title Pawfund
-/// @notice Registers every Pawfund campaign and escrows its USDC donations in a single contract.
-/// @dev Each campaign keeps its own ledger keyed by the backend campaign UUID encoded as `bytes16`.
-///      All campaign events are emitted from this address so one webhook can observe the platform.
-///      Pausing only stops new campaigns and donations; withdrawals, cancellations, and refunds stay open.
-contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
+/// @notice Single-contract USDC donation escrow keyed by `bytes16` campaign UUIDs.
+/// @dev Pausing only halts campaign creation and donations; withdrawals, cancellations, and refunds stay open.
+contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
+    using SafeCast for uint256;
 
-    /// @notice Per-campaign configuration and ledger.
-    /// @param fundraiser Wallet that receives withdrawals and may cancel the campaign.
-    /// @param cancelled Whether the campaign was permanently cancelled and refunds are enabled.
-    /// @param goalAmount Informational fundraising target in USDC base units.
-    /// @param endAt Unix timestamp (seconds) at which donations close.
-    /// @param totalDonated Cumulative USDC received through `donate`.
-    /// @param totalWithdrawn Cumulative USDC sent to the fundraiser.
-    /// @param totalRefunded Cumulative USDC returned to donors.
-    /// @param balance USDC currently held for this campaign.
-    /// @param donorCount Number of distinct donor addresses.
     struct Campaign {
         address fundraiser;
         bool cancelled;
-        uint256 goalAmount;
-        uint256 endAt;
-        uint256 totalDonated;
-        uint256 totalWithdrawn;
-        uint256 totalRefunded;
-        uint256 balance;
-        uint256 donorCount;
+        uint64 endAt;
+        uint128 goalAmount;
+        uint128 totalDonated;
+        uint128 totalWithdrawn;
+        uint128 totalRefunded;
+        uint64 donorCount;
     }
 
     error InvalidUSDC(address token);
@@ -48,6 +37,9 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
     error CampaignAlreadyExists(bytes16 campaignId);
     error CampaignNotFound(bytes16 campaignId);
     error ZeroAmount();
+    error DonationBelowMinimum(uint256 minimum, uint256 provided);
+    error InvalidDonor();
+    error AmountExceedsMax(uint256 max, uint256 value);
     error CampaignClosed(uint256 endAt);
     error UnauthorizedFundraiser(address caller);
     error InsufficientBalance(uint256 available, uint256 requested);
@@ -69,26 +61,17 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
     event RefundClaimed(bytes16 indexed campaignId, address indexed donor, uint256 amount, uint256 totalRefunded);
     event TokenRecovered(address indexed token, address indexed to, uint256 amount);
 
-    /// @notice Role allowed to register campaigns. Intended for the backend hot wallet.
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
+    uint256 public constant MIN_DONATION = 1e6;
+    uint256 public constant MAX_SUPPORTED_VALUE = (1 << 63) - 1;
 
     IERC20 public immutable usdc;
-
-    /// @notice Sum of every campaign `balance`. USDC above this amount is not owned by any campaign.
     uint256 public totalAllocated;
 
     mapping(bytes16 campaignId => Campaign campaign) internal _campaigns;
-
-    /// @notice Cumulative USDC that `donor` sent to `campaignId` through `donate`.
     mapping(bytes16 campaignId => mapping(address donor => uint256 amount)) public donatedAmount;
+    mapping(bytes16 campaignId => mapping(address donor => bool claimed)) public refundClaimed;
 
-    /// @notice Cumulative USDC refunded to `donor` from `campaignId`.
-    mapping(bytes16 campaignId => mapping(address donor => uint256 amount)) public refundedAmount;
-
-    /// @param usdc_ Canonical USDC token for the target chain.
-    /// @param admin Cold wallet that receives `DEFAULT_ADMIN_ROLE`.
-    /// @param operator Wallet that receives `OPERATOR_ROLE`.
-    /// @param adminTransferDelay Seconds a default admin transfer must wait before it can be accepted.
     constructor(IERC20 usdc_, address admin, address operator, uint48 adminTransferDelay)
         AccessControlDefaultAdminRules(adminTransferDelay, admin)
     {
@@ -104,8 +87,6 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
         _grantRole(OPERATOR_ROLE, operator);
     }
 
-    /// @notice Register a campaign for a backend campaign id.
-    /// @dev Reverts with `CampaignAlreadyExists` when `campaignId` is already registered.
     function createCampaign(bytes16 campaignId, address fundraiser, uint256 goalAmount, uint256 endAt)
         external
         onlyRole(OPERATOR_ROLE)
@@ -114,83 +95,65 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
         if (campaignId == bytes16(0)) {
             revert InvalidCampaignId();
         }
-        if (_campaigns[campaignId].fundraiser != address(0)) {
+        Campaign storage campaign = _campaigns[campaignId];
+        if (campaign.fundraiser != address(0)) {
             revert CampaignAlreadyExists(campaignId);
         }
-        if (fundraiser == address(0)) {
+        if (fundraiser == address(0) || fundraiser == address(this)) {
             revert InvalidFundraiser();
         }
-        if (goalAmount == 0) {
+        if (goalAmount == 0 || goalAmount > MAX_SUPPORTED_VALUE) {
             revert InvalidGoalAmount();
         }
         // forge-lint: disable-next-line(block-timestamp)
-        if (endAt <= block.timestamp) {
+        if (endAt <= block.timestamp || endAt > MAX_SUPPORTED_VALUE) {
             revert InvalidEndAt(endAt);
         }
 
-        Campaign storage campaign = _campaigns[campaignId];
         campaign.fundraiser = fundraiser;
-        campaign.goalAmount = goalAmount;
-        campaign.endAt = endAt;
+        campaign.endAt = endAt.toUint64();
+        campaign.goalAmount = goalAmount.toUint128();
 
         emit CampaignCreated(campaignId, fundraiser, goalAmount, endAt);
     }
 
-    /// @notice Donate USDC to a campaign.
-    /// @dev The caller must approve this contract to spend at least `amount` USDC.
     function donate(bytes16 campaignId, uint256 amount) external nonReentrant whenNotPaused {
+        _donate(campaignId, msg.sender, amount);
+    }
+
+    /// @notice Donate USDC on behalf of `donor`, who receives donation credit and refund rights.
+    function donateFor(bytes16 campaignId, address donor, uint256 amount) external nonReentrant whenNotPaused {
+        if (donor == address(0) || donor == address(this)) {
+            revert InvalidDonor();
+        }
+        _donate(campaignId, donor, amount);
+    }
+
+    function withdraw(bytes16 campaignId, uint256 amount) external nonReentrant {
         Campaign storage campaign = _existingCampaign(campaignId);
+        if (msg.sender != campaign.fundraiser) {
+            revert UnauthorizedFundraiser(msg.sender);
+        }
         if (campaign.cancelled) {
             revert CampaignIsCancelled();
         }
         if (amount == 0) {
             revert ZeroAmount();
         }
-        // forge-lint: disable-next-line(block-timestamp)
-        if (block.timestamp >= campaign.endAt) {
-            revert CampaignClosed(campaign.endAt);
-        }
 
-        mapping(address donor => uint256 amount) storage donations = donatedAmount[campaignId];
-        if (donations[msg.sender] == 0) {
-            campaign.donorCount += 1;
-        }
-        donations[msg.sender] += amount;
-        campaign.totalDonated += amount;
-        campaign.balance += amount;
-        totalAllocated += amount;
-        usdc.safeTransferFrom(msg.sender, address(this), amount);
-
-        emit DonationReceived(campaignId, msg.sender, amount, campaign.totalDonated, campaign.donorCount);
-    }
-
-    /// @notice Withdraw a campaign's USDC to its fundraiser wallet.
-    function withdraw(bytes16 campaignId, uint256 amount) external nonReentrant {
-        Campaign storage campaign = _existingCampaign(campaignId);
-        if (msg.sender != campaign.fundraiser) {
-            revert UnauthorizedFundraiser(msg.sender);
-        }
-        if (amount == 0) {
-            revert ZeroAmount();
-        }
-
-        uint256 available = _withdrawableBalance(campaign);
+        uint256 available = uint256(campaign.totalDonated) - uint256(campaign.totalWithdrawn);
         if (amount > available) {
             revert InsufficientBalance(available, amount);
         }
 
-        campaign.totalWithdrawn += amount;
-        campaign.balance -= amount;
+        campaign.totalWithdrawn += amount.toUint128();
         totalAllocated -= amount;
-        usdc.safeTransfer(campaign.fundraiser, amount);
+        usdc.safeTransfer(msg.sender, amount);
 
-        emit Withdrawal(campaignId, campaign.fundraiser, amount, campaign.totalWithdrawn);
+        emit Withdrawal(campaignId, msg.sender, amount, campaign.totalWithdrawn);
     }
 
-    /// @notice Permanently cancel a campaign and enable donor refunds.
-    /// @dev Available before or after `endAt`. If earlier withdrawals left the campaign holding less
-    ///      than its refund liability, the shortfall is pulled from the fundraiser, who must approve
-    ///      this contract to spend at least that amount first.
+    /// @notice Cancels the campaign permanently, pulling any withdrawn shortfall from the fundraiser to fund refunds.
     function cancelCampaign(bytes16 campaignId) external nonReentrant {
         Campaign storage campaign = _existingCampaign(campaignId);
         if (msg.sender != campaign.fundraiser) {
@@ -200,12 +163,11 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
             revert CampaignAlreadyCancelled();
         }
 
-        uint256 liability = _refundLiability(campaign);
-        uint256 shortfall = liability > campaign.balance ? liability - campaign.balance : 0;
+        uint256 liability = campaign.totalDonated;
+        uint256 shortfall = campaign.totalWithdrawn;
 
         campaign.cancelled = true;
         if (shortfall > 0) {
-            campaign.balance += shortfall;
             totalAllocated += shortfall;
             usdc.safeTransferFrom(msg.sender, address(this), shortfall);
         }
@@ -213,40 +175,34 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
         emit CampaignCancelled(campaignId, msg.sender, liability, shortfall);
     }
 
-    /// @notice Claim the caller's full recorded donation to a cancelled campaign.
     function claimRefund(bytes16 campaignId) external nonReentrant {
         Campaign storage campaign = _existingCampaign(campaignId);
         if (!campaign.cancelled) {
             revert RefundsNotEnabled();
         }
 
-        uint256 amount = refundableAmount(campaignId, msg.sender);
+        uint256 amount = refundClaimed[campaignId][msg.sender] ? 0 : donatedAmount[campaignId][msg.sender];
         if (amount == 0) {
             revert NoRefundAvailable(msg.sender);
         }
 
-        refundedAmount[campaignId][msg.sender] += amount;
-        campaign.totalRefunded += amount;
-        campaign.balance -= amount;
+        refundClaimed[campaignId][msg.sender] = true;
+        campaign.totalRefunded += amount.toUint128();
         totalAllocated -= amount;
         usdc.safeTransfer(msg.sender, amount);
 
         emit RefundClaimed(campaignId, msg.sender, amount, campaign.totalRefunded);
     }
 
-    /// @notice Stop new campaigns and donations.
     function pause() external onlyRole(DEFAULT_ADMIN_ROLE) {
         _pause();
     }
 
-    /// @notice Resume new campaigns and donations.
     function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) {
         _unpause();
     }
 
-    /// @notice Send tokens that do not belong to any campaign to `to`.
-    /// @dev For USDC only `unallocatedBalance()` can be recovered, such as USDC sent with a plain
-    ///      `transfer` instead of `donate`. Campaign balances can never be moved by the admin.
+    /// @notice Recovers non-campaign tokens (for USDC, capped at `unallocatedBalance()`).
     function recoverToken(IERC20 token, address to, uint256 amount) external nonReentrant onlyRole(DEFAULT_ADMIN_ROLE) {
         if (to == address(0)) {
             revert InvalidRecipient();
@@ -266,36 +222,72 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
         emit TokenRecovered(address(token), to, amount);
     }
 
-    /// @notice Whether `campaignId` has been registered.
     function campaignExists(bytes16 campaignId) public view returns (bool) {
         return _campaigns[campaignId].fundraiser != address(0);
     }
 
-    /// @notice Configuration and ledger of a registered campaign.
     function getCampaign(bytes16 campaignId) external view returns (Campaign memory) {
         return _existingCampaign(campaignId);
     }
 
-    /// @notice USDC the fundraiser of `campaignId` can withdraw right now.
-    /// @dev After cancellation this excludes every refund that donors have not claimed yet.
+    function campaignBalance(bytes16 campaignId) external view returns (uint256) {
+        return _campaignBalance(_existingCampaign(campaignId));
+    }
+
     function withdrawableBalance(bytes16 campaignId) external view returns (uint256) {
-        return _withdrawableBalance(_existingCampaign(campaignId));
+        Campaign storage campaign = _existingCampaign(campaignId);
+        return campaign.cancelled ? 0 : uint256(campaign.totalDonated) - uint256(campaign.totalWithdrawn);
     }
 
-    /// @notice Donation amount that `donor` can still claim from `campaignId` after cancellation.
-    function refundableAmount(bytes16 campaignId, address donor) public view returns (uint256) {
-        return donatedAmount[campaignId][donor] - refundedAmount[campaignId][donor];
+    function refundableAmount(bytes16 campaignId, address donor) external view returns (uint256) {
+        Campaign storage campaign = _existingCampaign(campaignId);
+        if (!campaign.cancelled || refundClaimed[campaignId][donor]) {
+            return 0;
+        }
+        return donatedAmount[campaignId][donor];
     }
 
-    /// @notice Total USDC still owed to donors of `campaignId` if refunds are enabled.
     function refundLiability(bytes16 campaignId) external view returns (uint256) {
-        return _refundLiability(_existingCampaign(campaignId));
+        Campaign storage campaign = _existingCampaign(campaignId);
+        return uint256(campaign.totalDonated) - uint256(campaign.totalRefunded);
     }
 
-    /// @notice USDC held by this contract that is not attributed to any campaign.
     function unallocatedBalance() public view returns (uint256) {
         uint256 held = usdc.balanceOf(address(this));
         return held > totalAllocated ? held - totalAllocated : 0;
+    }
+
+    function _donate(bytes16 campaignId, address donor, uint256 amount) internal {
+        Campaign storage campaign = _existingCampaign(campaignId);
+        if (campaign.cancelled) {
+            revert CampaignIsCancelled();
+        }
+        if (amount == 0) {
+            revert ZeroAmount();
+        }
+        if (amount < MIN_DONATION) {
+            revert DonationBelowMinimum(MIN_DONATION, amount);
+        }
+        // forge-lint: disable-next-line(block-timestamp)
+        if (block.timestamp >= campaign.endAt) {
+            revert CampaignClosed(campaign.endAt);
+        }
+
+        uint256 newTotalDonated = uint256(campaign.totalDonated) + amount;
+        if (newTotalDonated > MAX_SUPPORTED_VALUE) {
+            revert AmountExceedsMax(MAX_SUPPORTED_VALUE, newTotalDonated);
+        }
+
+        mapping(address account => uint256 donated) storage donations = donatedAmount[campaignId];
+        if (donations[donor] == 0) {
+            campaign.donorCount += 1;
+        }
+        donations[donor] += amount;
+        campaign.totalDonated = newTotalDonated.toUint128();
+        totalAllocated += amount;
+        usdc.safeTransferFrom(msg.sender, address(this), amount);
+
+        emit DonationReceived(campaignId, donor, amount, newTotalDonated, campaign.donorCount);
     }
 
     function _existingCampaign(bytes16 campaignId) internal view returns (Campaign storage campaign) {
@@ -305,16 +297,9 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuard {
         }
     }
 
-    function _withdrawableBalance(Campaign storage campaign) internal view returns (uint256) {
-        if (!campaign.cancelled) {
-            return campaign.balance;
-        }
-
-        uint256 liability = _refundLiability(campaign);
-        return campaign.balance > liability ? campaign.balance - liability : 0;
-    }
-
-    function _refundLiability(Campaign storage campaign) internal view returns (uint256) {
-        return campaign.totalDonated - campaign.totalRefunded;
+    function _campaignBalance(Campaign storage campaign) internal view returns (uint256) {
+        return campaign.cancelled
+            ? uint256(campaign.totalDonated) - uint256(campaign.totalRefunded)
+            : uint256(campaign.totalDonated) - uint256(campaign.totalWithdrawn);
     }
 }

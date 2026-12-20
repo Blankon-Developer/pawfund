@@ -24,7 +24,7 @@ contract PawfundWithdrawTest is PawfundTestBase {
 
         Pawfund.Campaign memory campaign = pawfund.getCampaign(CAMPAIGN_ID);
         assertEq(usdc.balanceOf(fundraiser), amount);
-        assertEq(campaign.balance, 300e6);
+        assertEq(pawfund.campaignBalance(CAMPAIGN_ID), 300e6);
         assertEq(campaign.totalWithdrawn, amount);
         assertEq(campaign.totalDonated, 500e6);
         assertEq(pawfund.withdrawableBalance(CAMPAIGN_ID), 300e6);
@@ -38,7 +38,7 @@ contract PawfundWithdrawTest is PawfundTestBase {
         pawfund.withdraw(CAMPAIGN_ID, 500e6);
 
         assertEq(usdc.balanceOf(fundraiser), 500e6);
-        assertEq(pawfund.getCampaign(CAMPAIGN_ID).balance, 0);
+        assertEq(pawfund.campaignBalance(CAMPAIGN_ID), 0);
         assertEq(pawfund.withdrawableBalance(CAMPAIGN_ID), 0);
     }
 
@@ -53,7 +53,7 @@ contract PawfundWithdrawTest is PawfundTestBase {
         Pawfund.Campaign memory campaign = pawfund.getCampaign(CAMPAIGN_ID);
         assertEq(campaign.totalDonated, 500e6);
         assertEq(campaign.totalWithdrawn, 150e6);
-        assertEq(campaign.balance, 350e6);
+        assertEq(pawfund.campaignBalance(CAMPAIGN_ID), 350e6);
     }
 
     function test_FundraiserCannotWithdrawOtherCampaignFunds() external {
@@ -73,7 +73,7 @@ contract PawfundWithdrawTest is PawfundTestBase {
         pawfund.withdraw(OTHER_CAMPAIGN_ID, 900e6);
 
         assertEq(usdc.balanceOf(otherFundraiser), 900e6);
-        assertEq(pawfund.getCampaign(CAMPAIGN_ID).balance, 100e6);
+        assertEq(pawfund.campaignBalance(CAMPAIGN_ID), 100e6);
         assertEq(usdc.balanceOf(address(pawfund)), 100e6);
     }
 
@@ -132,6 +132,6 @@ contract PawfundWithdrawTest is PawfundTestBase {
 
         Pawfund.Campaign memory campaign = pawfund.getCampaign(CAMPAIGN_ID);
         assertEq(campaign.totalWithdrawn, 0);
-        assertEq(campaign.balance, amount);
+        assertEq(pawfund.campaignBalance(CAMPAIGN_ID), amount);
     }
 }

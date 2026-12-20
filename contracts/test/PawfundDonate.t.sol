@@ -25,7 +25,7 @@ contract PawfundDonateTest is PawfundTestBase {
         assertEq(usdc.balanceOf(donor), DONOR_BALANCE - amount);
         assertEq(usdc.balanceOf(address(pawfund)), amount);
         assertEq(campaign.totalDonated, amount);
-        assertEq(campaign.balance, amount);
+        assertEq(pawfund.campaignBalance(CAMPAIGN_ID), amount);
         assertEq(campaign.donorCount, 1);
         assertEq(pawfund.donatedAmount(CAMPAIGN_ID, donor), amount);
     }
@@ -36,7 +36,7 @@ contract PawfundDonateTest is PawfundTestBase {
 
         Pawfund.Campaign memory campaign = pawfund.getCampaign(CAMPAIGN_ID);
         assertEq(campaign.totalDonated, 500e6);
-        assertEq(campaign.balance, 500e6);
+        assertEq(pawfund.campaignBalance(CAMPAIGN_ID), 500e6);
         assertEq(campaign.donorCount, 2);
         assertEq(pawfund.donatedAmount(CAMPAIGN_ID, donor), 100e6);
         assertEq(pawfund.donatedAmount(CAMPAIGN_ID, secondDonor), 400e6);
@@ -67,10 +67,10 @@ contract PawfundDonateTest is PawfundTestBase {
         Pawfund.Campaign memory first = pawfund.getCampaign(CAMPAIGN_ID);
         Pawfund.Campaign memory second = pawfund.getCampaign(OTHER_CAMPAIGN_ID);
         assertEq(first.totalDonated, 100e6);
-        assertEq(first.balance, 100e6);
+        assertEq(pawfund.campaignBalance(CAMPAIGN_ID), 100e6);
         assertEq(first.donorCount, 1);
         assertEq(second.totalDonated, 350e6);
-        assertEq(second.balance, 350e6);
+        assertEq(pawfund.campaignBalance(OTHER_CAMPAIGN_ID), 350e6);
         assertEq(second.donorCount, 2);
         assertEq(pawfund.donatedAmount(CAMPAIGN_ID, donor), 100e6);
         assertEq(pawfund.donatedAmount(OTHER_CAMPAIGN_ID, donor), 300e6);
@@ -111,6 +111,71 @@ contract PawfundDonateTest is PawfundTestBase {
         vm.expectRevert(Pawfund.ZeroAmount.selector);
         vm.prank(donor);
         pawfund.donate(CAMPAIGN_ID, 0);
+    }
+
+    function test_RevertWhen_DonationIsBelowMinimum() external {
+        uint256 min = pawfund.MIN_DONATION();
+        uint256 belowMin = min - 1;
+
+        vm.expectRevert(abi.encodeWithSelector(Pawfund.DonationBelowMinimum.selector, min, belowMin));
+        vm.prank(donor);
+        pawfund.donate(CAMPAIGN_ID, belowMin);
+    }
+
+    function test_DonateForCreditsBeneficiaryAndGrantsRefundRight() external {
+        uint256 amount = 150e6;
+        address relayer = makeAddr("relayer");
+        usdc.mint(relayer, amount);
+
+        vm.startPrank(relayer);
+        usdc.approve(address(pawfund), amount);
+
+        vm.expectEmit(true, true, false, true, address(pawfund));
+        emit Pawfund.DonationReceived(CAMPAIGN_ID, donor, amount, amount, 1);
+        pawfund.donateFor(CAMPAIGN_ID, donor, amount);
+        vm.stopPrank();
+
+        assertEq(usdc.balanceOf(relayer), 0);
+        assertEq(pawfund.donatedAmount(CAMPAIGN_ID, relayer), 0);
+        assertEq(pawfund.donatedAmount(CAMPAIGN_ID, donor), amount);
+        assertEq(pawfund.getCampaign(CAMPAIGN_ID).donorCount, 1);
+
+        vm.prank(fundraiser);
+        pawfund.cancelCampaign(CAMPAIGN_ID);
+
+        vm.expectRevert(abi.encodeWithSelector(Pawfund.NoRefundAvailable.selector, relayer));
+        vm.prank(relayer);
+        pawfund.claimRefund(CAMPAIGN_ID);
+
+        vm.prank(donor);
+        pawfund.claimRefund(CAMPAIGN_ID);
+
+        assertEq(usdc.balanceOf(donor), DONOR_BALANCE + amount);
+        assertTrue(pawfund.refundClaimed(CAMPAIGN_ID, donor));
+    }
+
+    function test_RevertWhen_DonateForDonorIsZero() external {
+        vm.expectRevert(Pawfund.InvalidDonor.selector);
+        vm.prank(donor);
+        pawfund.donateFor(CAMPAIGN_ID, address(0), 1e6);
+    }
+
+    function test_RevertWhen_DonateForDonorIsPawfundContract() external {
+        vm.expectRevert(Pawfund.InvalidDonor.selector);
+        vm.prank(donor);
+        pawfund.donateFor(CAMPAIGN_ID, address(pawfund), 1e6);
+    }
+
+    function test_RevertWhen_TotalDonatedExceedsMax() external {
+        uint256 max = pawfund.MAX_SUPPORTED_VALUE();
+        uint256 overflowAmount = max + 1;
+        usdc.mint(donor, overflowAmount);
+
+        vm.startPrank(donor);
+        usdc.approve(address(pawfund), overflowAmount);
+        vm.expectRevert(abi.encodeWithSelector(Pawfund.AmountExceedsMax.selector, max, overflowAmount));
+        pawfund.donate(CAMPAIGN_ID, overflowAmount);
+        vm.stopPrank();
     }
 
     function test_RevertWhen_DonationHasNoAllowance() external {

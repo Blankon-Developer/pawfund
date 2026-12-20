@@ -18,7 +18,7 @@ a single Alchemy Custom Webhook instead of scanning many contract addresses.
 | `DEFAULT_ADMIN_ROLE` | Cold wallet | `pause`, `unpause`, grant/revoke `OPERATOR_ROLE`, `recoverToken` |
 | `OPERATOR_ROLE` | Backend hot wallet | `createCampaign` only |
 | Campaign fundraiser | Wallet set at creation | `withdraw`, `cancelCampaign` for that campaign |
-| Donor | Anyone | `donate`, `claimRefund` |
+| Donor | Anyone | `donate`, `donateFor`, `claimRefund` |
 
 - Admin management uses OpenZeppelin `AccessControlDefaultAdminRules`: there is exactly one admin,
   transfers are two-step (`beginDefaultAdminTransfer`, then `acceptDefaultAdminTransfer` by the new
@@ -34,22 +34,27 @@ a single Alchemy Custom Webhook instead of scanning many contract addresses.
   (`CampaignAlreadyExists`).
 - `createCampaign(bytes16 campaignId, address fundraiser, uint256 goalAmount, uint256 endAt)` keeps
   the same parameters as the old factory.
-- `donate(campaignId, amount)` accepts USDC until `endAt` and counts distinct donors in `donorCount`.
-- `withdraw(campaignId, amount)` sends USDC to the campaign fundraiser at any time, up to
-  `withdrawableBalance(campaignId)`.
+- `donate(campaignId, amount)` and `donateFor(campaignId, donor, amount)` accept USDC (at least
+  `MIN_DONATION = 1_000_000`, i.e., 1 USDC) until `endAt` and count distinct donors in `donorCount`.
+  `donateFor` pulls USDC from `msg.sender` while attributing the donation and refund rights to `donor`.
+- `withdraw(campaignId, amount)` sends USDC to the campaign fundraiser at any time while active, up
+  to `withdrawableBalance(campaignId)`. After cancellation it reverts with `CampaignIsCancelled`.
 - `cancelCampaign(campaignId)` permanently cancels a campaign before or after `endAt`. If the
-  fundraiser has already withdrawn funds, the missing amount (`refundLiability - balance`) is pulled
-  from the fundraiser with `transferFrom`, so the fundraiser must approve it first. After
-  cancellation every recorded donation can be refunded and nothing remains withdrawable.
+  fundraiser has already withdrawn funds, the shortfall (`totalWithdrawn`) is pulled from the
+  fundraiser with `transferFrom`, so the fundraiser must approve it first. After cancellation every
+  recorded donation can be refunded and nothing remains withdrawable.
 - `claimRefund(campaignId)` returns the caller's full recorded donation to a cancelled campaign.
-- `goalAmount` is informational. Donations may exceed it. There are no protocol fees.
+- `goalAmount` is informational. Donations may exceed it, up to `MAX_SUPPORTED_VALUE` (`2^63 - 1`,
+  matching the backend's signed 64-bit integer event decoder). There are no protocol fees.
 
 ### Accounting
 
-Each campaign tracks `totalDonated`, `totalWithdrawn`, `totalRefunded`, and `balance` (USDC
-currently held for it). `totalAllocated` is the sum of all campaign balances, and the contract
-always holds at least that much USDC. These properties are covered by the invariant suite in
-`test/invariant/`.
+Each campaign stores packed configuration and cumulative totals (`fundraiser`, `cancelled`, `endAt`,
+`goalAmount`, `totalDonated`, `totalWithdrawn`, `totalRefunded`, `donorCount`). Its current escrow
+balance is derived on-chain via `campaignBalance(campaignId)` (`totalDonated - totalRefunded` once
+cancelled, `totalDonated - totalWithdrawn` while active). `totalAllocated` is the sum of all campaign
+balances, and the contract always holds at least that much USDC. These properties are covered by the
+invariant suite in `test/invariant/`.
 
 USDC sent with a plain `transfer` instead of `donate` does not belong to any campaign. It shows up
 in `unallocatedBalance()` and only the admin can move it out with `recoverToken`. The admin can
@@ -58,8 +63,8 @@ withdrawn by a fundraiser.
 
 ### Pause
 
-`pause()` stops `createCampaign` and `donate`. `withdraw`, `cancelCampaign`, and `claimRefund` are
-never paused, so pausing cannot freeze funds.
+`pause()` stops `createCampaign`, `donate`, and `donateFor`. `withdraw`, `cancelCampaign`, and
+`claimRefund` are never paused, so pausing cannot freeze funds.
 
 ### Units
 
@@ -172,7 +177,7 @@ cast send <PAWFUND_ADDRESS> "withdraw(bytes16,uint256)" 0x550e8400e29b41d4a71644
 ```
 
 Cancel (fundraiser). If funds were withdrawn, approve the shortfall first. The shortfall equals
-`refundLiability(campaignId) - getCampaign(campaignId).balance`:
+`getCampaign(campaignId).totalWithdrawn`:
 
 ```shell
 cast send <USDC_ADDRESS> "approve(address,uint256)(bool)" <PAWFUND_ADDRESS> <SHORTFALL> \
@@ -192,14 +197,14 @@ Read a campaign:
 
 ```shell
 cast call <PAWFUND_ADDRESS> \
-  "getCampaign(bytes16)((address,bool,uint256,uint256,uint256,uint256,uint256,uint256,uint256))" \
+  "getCampaign(bytes16)((address,bool,uint64,uint128,uint128,uint128,uint128,uint64))" \
   0x550e8400e29b41d4a716446655440000 --rpc-url base_sepolia
 ```
 
-The tuple order is `fundraiser, cancelled, goalAmount, endAt, totalDonated, totalWithdrawn,
-totalRefunded, balance, donorCount`. Other views: `campaignExists`, `donatedAmount`,
-`refundedAmount`, `refundableAmount`, `refundLiability`, `withdrawableBalance`, `totalAllocated`,
-`unallocatedBalance`.
+The tuple order is `fundraiser, cancelled, endAt, goalAmount, totalDonated, totalWithdrawn,
+totalRefunded, donorCount`. Other views: `campaignExists`, `campaignBalance`, `donatedAmount`,
+`refundClaimed`, `refundableAmount`, `refundLiability`, `withdrawableBalance`, `totalAllocated`,
+`unallocatedBalance`, `MIN_DONATION`, `MAX_SUPPORTED_VALUE`.
 
 Admin actions (`--account pawfund-admin`): `grantRole(bytes32,address)` and
 `revokeRole(bytes32,address)` with `cast keccak "OPERATOR_ROLE"`, `pause()`, `unpause()`,

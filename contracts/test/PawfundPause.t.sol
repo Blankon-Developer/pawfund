@@ -70,6 +70,17 @@ contract PawfundPauseTest is PawfundTestBase {
         pawfund.donate(CAMPAIGN_ID, 1e6);
     }
 
+    function test_RevertWhen_DonatingForWhilePaused() external {
+        _pause();
+
+        vm.prank(donor);
+        usdc.approve(address(pawfund), 1e6);
+
+        vm.expectRevert(Pausable.EnforcedPause.selector);
+        vm.prank(donor);
+        pawfund.donateFor(CAMPAIGN_ID, secondDonor, 1e6);
+    }
+
     function test_WithdrawWorksWhilePaused() external {
         _pause();
 
