@@ -1,22 +1,23 @@
-import { queryOptions } from "@tanstack/react-query"
-import { getAuthMe } from "../api/get-auth-me"
+"use client"
+
 import { authedQueryKey, QueryConfig } from "@/lib/react-query"
 import { useSiweSessionStore } from "@/stores/siwe-session.store"
+import { ApiError } from "@/utils/api-error"
+import { queryOptions } from "@tanstack/react-query"
+import { useEffect } from "react"
 import { useQuery } from "wagmi/query"
+import { getAuthMe } from "../api/get-auth-me"
 
-const getQueryOptions = (params?: Parameters<typeof getAuthMe>[0]) =>
+const getQueryOptions = () =>
   queryOptions({
-    queryKey: params?.token
-      ? authedQueryKey(["auth", "auth-me", params.token])
-      : authedQueryKey(["auth", "auth-me"]),
+    queryKey: authedQueryKey(["auth", "auth-me"]),
     queryFn: async () => {
-      if (!params?.token) {
-        throw new Error("No token provided")
-      }
-
       try {
-        return await getAuthMe(params)
+        return (await getAuthMe()) ?? null
       } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          return null
+        }
         throw error
       }
     },
@@ -30,12 +31,30 @@ type UseGetAuthMeOptions = {
 }
 
 const useGetAuthMeRoot = ({ queryConfig }: UseGetAuthMeOptions = {}) => {
-  const token = useSiweSessionStore((state) => state.session?.jwt)
+  const addSession = useSiweSessionStore((state) => state.addSession)
+  const removeSession = useSiweSessionStore((state) => state.removeSession)
 
   const query = useQuery({
-    ...getQueryOptions({ token: token ?? undefined }),
+    ...getQueryOptions(),
     ...queryConfig,
   })
+
+  useEffect(() => {
+    if (query.data) {
+      addSession({
+        address: query.data.address,
+        chainId: query.data.chainId,
+        user: {
+          name: query.data.name,
+          role: query.data.role,
+          imageUrl: query.data.imageUrl,
+          isNotRegistered: query.data.isNotRegistered,
+        },
+      })
+    } else if (query.data === null) {
+      removeSession()
+    }
+  }, [query.data, addSession, removeSession])
 
   const isRegistered = !!query.data?.role
 
@@ -46,5 +65,5 @@ const useGetAuthMeRoot = ({ queryConfig }: UseGetAuthMeOptions = {}) => {
 }
 
 export const useGetAuthMe = Object.assign(useGetAuthMeRoot, {
-  getQueryOptions
+  getQueryOptions,
 })

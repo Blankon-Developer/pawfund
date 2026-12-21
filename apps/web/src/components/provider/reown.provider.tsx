@@ -1,6 +1,8 @@
 "use client"
 
+import { logout, useGetAuthMe } from "@/features/auth"
 import { env } from "@/lib/env"
+import { authedQueryKey } from "@/lib/react-query"
 import { siweConfig } from "@/lib/siwe-config"
 import {
   networks,
@@ -8,7 +10,7 @@ import {
   wagmiAdapter,
   wagmiConfig,
 } from "@/lib/wagmi-adapter"
-import { useJWTStore } from "@/stores/jwt.store"
+import { useSiweSessionStore } from "@/stores/siwe-session.store"
 import { baseSepolia } from "@reown/appkit/networks"
 import type { Metadata as ReownMetadata } from "@reown/appkit/react"
 import { createAppKit, useAppKitAccount } from "@reown/appkit/react"
@@ -33,6 +35,7 @@ createAppKit({
   defaultNetwork: networks[0],
   features: {
     analytics: true,
+    email: true,
     reownAuthentication: false,
     socials: ["google", "github", "apple", "x", "discord", "farcaster"],
   },
@@ -73,14 +76,19 @@ function ReownDisconnectHandler({ children }: { children: React.ReactNode }) {
   }
 
   const { status } = useAppKitAccount()
-  const jwtToken = useJWTStore((state) => state.token)
-  const clearToken = useJWTStore((state) => state.clearToken)
+  const session = useSiweSessionStore((state) => state.session)
+  const removeSession = useSiweSessionStore((state) => state.removeSession)
+
   useEffect(() => {
-    if (status === "disconnected") {
-      if (jwtToken) clearToken()
+    if (status === "disconnected" && session) {
+      removeSession()
+      queryClient.setQueryData(useGetAuthMe.getQueryOptions().queryKey, null)
+      queryClient.invalidateQueries({
+        queryKey: authedQueryKey(),
+      })
+      void logout().catch(() => undefined)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status])
+  }, [status, session, removeSession, queryClient])
 
   return <>{children}</>
 }

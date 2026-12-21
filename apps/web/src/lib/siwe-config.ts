@@ -1,11 +1,12 @@
 import {
   getAuthMe,
   getMessage,
+  logout,
   useGetAuthMe,
   verifySignature,
 } from "@/features/auth"
-import { useJWTStore } from "@/stores/jwt.store"
 import { useSiweSessionStore } from "@/stores/siwe-session.store"
+import { ApiError } from "@/utils/api-error"
 import type {
   SIWECreateMessageArgs,
   SIWESession,
@@ -29,48 +30,50 @@ const siweConfig = createSIWEConfig({
       throw new Error("Address is required to get nonce.")
     }
 
-    const message = getMessage({
-      address: address,
-    }).then((res) => {
-      if (!res?.message) {
-        throw new Error("Failed to retrieve message/nonce from server.")
-      }
-      return res.message
-    })
+    const res = await getMessage({ address })
+    if (!res?.message) {
+      throw new Error("Failed to retrieve message/nonce from server.")
+    }
 
-    return message
+    return res.message
   },
   getSession: async () => {
     try {
-      const session = useSiweSessionStore.getState().session
-      if (!session) {
+      const authMe = await queryClient.fetchQuery({
+        queryKey: useGetAuthMe.getQueryOptions().queryKey,
+        queryFn: async () => {
+          try {
+            return (await getAuthMe()) ?? null
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 401) {
+              return null
+            }
+            throw error
+          }
+        },
+        staleTime: 5 * 60 * 1000,
+      })
+
+      if (!authMe) {
+        useSiweSessionStore.getState().removeSession()
         return null
       }
-      const authMe = await queryClient
-        .fetchQuery({
-          queryKey: useGetAuthMe.getQueryOptions({ token: session.jwt }).queryKey,
-          queryFn: () => getAuthMe({ token: session.jwt }),
-          staleTime: 5 * 60 * 1000,
-        })
-        .then((res) => {
-          if (!res) return null
-          useJWTStore.getState().setToken(session.jwt)
-          useSiweSessionStore.getState().addSession({
-            address: res.address,
-            chainId: res.chainId,
-            jwt: session.jwt,
-            user: res,
-          })
 
-          return {
-            address: res.address,
-            chainId: res.chainId,
-          } satisfies SIWESession
-        })
-        .catch((err) => {
-          throw err
-        })
-      return authMe
+      useSiweSessionStore.getState().addSession({
+        address: authMe.address,
+        chainId: authMe.chainId,
+        user: {
+          name: authMe.name,
+          role: authMe.role,
+          imageUrl: authMe.imageUrl,
+          isNotRegistered: authMe.isNotRegistered,
+        },
+      })
+
+      return {
+        address: authMe.address,
+        chainId: authMe.chainId,
+      } satisfies SIWESession
     } catch (error) {
       console.error("Error getting SIWE session:", error)
       return null
@@ -78,31 +81,32 @@ const siweConfig = createSIWEConfig({
   },
   verifyMessage: async ({ message, signature }: SIWEVerifyMessageArgs) => {
     try {
-      const { accessToken, ...user } = await verifySignature({
-        signature: signature,
-        message: message,
-      }).then((res) => {
-        if (!res) {
-          throw new Error("Invalid signature.")
-        }
-        return res
+      const user = await verifySignature({
+        signature,
+        message,
       })
 
-      const addSession = useSiweSessionStore.getState().addSession
-      useJWTStore.getState().setToken(accessToken)
+      if (!user) {
+        throw new Error("Invalid signature.")
+      }
 
+      useSiweSessionStore.getState().addSession({
+        address: user.address,
+        chainId: user.chainId,
+        user: {
+          name: user.name,
+          role: user.role,
+          imageUrl: user.imageUrl,
+          isNotRegistered: user.isNotRegistered,
+        },
+      })
+
+      queryClient.setQueryData(useGetAuthMe.getQueryOptions().queryKey, user)
       queryClient.invalidateQueries({
         queryKey: authedQueryKey(),
       })
 
-      addSession({
-        address: user.address,
-        chainId: user.chainId,
-        jwt: accessToken,
-        user,
-      })
-
-      return Boolean(accessToken)
+      return true
     } catch (error) {
       console.error("Error verifying SIWE message:", error)
       return false
@@ -110,8 +114,12 @@ const siweConfig = createSIWEConfig({
   },
   signOut: async () => {
     try {
+      await logout()
       useSiweSessionStore.getState().removeSession()
-      useJWTStore.getState().clearToken()
+      queryClient.setQueryData(useGetAuthMe.getQueryOptions().queryKey, null)
+      queryClient.invalidateQueries({
+        queryKey: authedQueryKey(),
+      })
       return true
     } catch (error) {
       console.error("Error signing out:", error)

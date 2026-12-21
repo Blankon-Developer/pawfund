@@ -1,5 +1,6 @@
 "use client"
 
+import { useGetAuthMe } from "@/features/auth"
 import { useSiweSessionStore } from "@/stores/siwe-session.store"
 import { useAppKit, useDisconnect } from "@reown/appkit/react"
 import {
@@ -32,6 +33,8 @@ export function MenuPopover({
   ...props
 }: MenuPopoverProps) {
   const session = useSiweSessionStore((state) => state.session)
+  const { data: authMe } = useGetAuthMe()
+  const activeUser = authMe ?? session?.user
   const [open, setOpen] = useState<boolean | undefined>(props.open)
 
   return (
@@ -50,13 +53,13 @@ export function MenuPopover({
           }
         }}
       >
-        {session?.user?.role?.toLowerCase() === "fundraiser" && (
+        {activeUser?.role?.toLowerCase() === "fundraiser" && (
           <FundraiserMenuContent onNavigate={() => setOpen(false)} />
         )}
-        {session?.user?.role?.toLowerCase() === "supporter" && (
+        {activeUser?.role?.toLowerCase() === "supporter" && (
           <SupporterMenuContent onNavigate={() => setOpen(false)} />
         )}
-        {session?.user?.isNotRegistered && <UnregisteredMenuContent />}
+        {activeUser?.isNotRegistered && <UnregisteredMenuContent />}
       </PopoverContent>
     </Popover>
   )

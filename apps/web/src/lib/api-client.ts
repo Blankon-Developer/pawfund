@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { useSiweSessionStore } from "@/stores/siwe-session.store"
+import { env } from "@/lib/env"
 import { ApiResponseType } from "@/types/api.types"
 import { ApiError, ApiValidationError } from "@/utils/api-error"
 import { buildApiUrl, buildUrlWithParams } from "@/utils/build-url"
@@ -62,11 +62,7 @@ async function fetchApi<T>(
     bearerToken: token,
   } = options
 
-  // Get user access token from the store if it's not provided in the options (on client-side)
-  let bearerToken = token
-  if (typeof window !== "undefined" && !token) {
-    bearerToken = useSiweSessionStore.getState().session?.jwt
-  }
+  const bearerToken = token
 
   // Get cookies from the request when running on server
   let cookieHeader = cookie
@@ -74,9 +70,18 @@ async function fetchApi<T>(
     cookieHeader = await getServerCookies()
   }
 
-  const fullUrl = url.startsWith("http")
-    ? buildUrlWithParams(url, params)
-    : buildApiUrl(url, params)
+  let fullUrl: string
+  if (url.startsWith("http")) {
+    fullUrl = buildUrlWithParams(url, params)
+  } else if (url.startsWith("/api/")) {
+    const resolvedPath =
+      typeof window === "undefined"
+        ? new URL(url, env.NEXT_PUBLIC_BASE_URL).href
+        : url
+    fullUrl = buildUrlWithParams(resolvedPath, params)
+  } else {
+    fullUrl = buildApiUrl(url, params)
+  }
 
   try {
     const response = await fetch(fullUrl, {

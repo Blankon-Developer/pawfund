@@ -16,6 +16,10 @@ const commaSeparatedUrls = z.string().min(1).refine(
 export const env = createEnv({
   server: {
     IMAGES_REMOTE_PATTERNS: commaSeparatedUrls,
+    DATABASE_URL: z.url(),
+    AUTH_SESSION_SECRET: z.string().min(32),
+    AUTH_CHAIN_ID: z.coerce.number().int().positive().default(84532),
+    BASE_RPC_URL: z.url().optional(),
   },
   client: {
     NEXT_PUBLIC_BASE_API_URL: z.url(),

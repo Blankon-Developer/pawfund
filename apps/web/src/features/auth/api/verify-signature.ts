@@ -15,12 +15,11 @@ const verifySignature = async (
     signature,
     message,
   }
-  const res = await apiClient.post<
-    AuthMeData & {
-      accessToken: string
-    },
-    VerifySignatureParams
-  >("/auth/verify", body, options)
+  const res = await apiClient.post<AuthMeData, VerifySignatureParams>(
+    "/api/auth/verify",
+    body,
+    options
+  )
   return res.data
 }
 

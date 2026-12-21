@@ -28,7 +28,6 @@ function useSupporterRegister(
         useSiweSessionStore.getState().addSession({
           address: currentSession.address,
           chainId: currentSession.chainId,
-          jwt: currentSession.jwt,
           user: {
             name: data.name,
             role: data.role,
@@ -57,7 +56,6 @@ function useFundraiserRegister(
         useSiweSessionStore.getState().addSession({
           address: currentSession.address,
           chainId: currentSession.chainId,
-          jwt: currentSession.jwt,
           user: {
             name: data.name,
             role: data.role,

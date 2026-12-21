@@ -13,7 +13,7 @@ const getMessage = async (
     address: address,
   }
   const res = await apiClient.post<{ message: string }, { address: string }>(
-    "/auth/message",
+    "/api/auth/message",
     body,
     options
   )
