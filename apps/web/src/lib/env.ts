@@ -31,12 +31,18 @@ export const env = createEnv({
     NEXT_PUBLIC_BASE_API_URL: z.url(),
     NEXT_PUBLIC_BASE_URL: z.url(),
     NEXT_PUBLIC_REOWN_PROJECT_ID: z.string().min(1),
+    /** The one Pawfund contract that holds every campaign. */
+    NEXT_PUBLIC_PAWFUND_ADDRESS: z
+      .string()
+      .regex(/^0x[0-9a-fA-F]{40}$/, "Must be an EVM address")
+      .optional(),
     NEXT_PUBLIC_MOCK_SERVER: z.string().transform((value) => value === "true"),
   },
   experimental__runtimeEnv: {
     NEXT_PUBLIC_BASE_API_URL: process.env.NEXT_PUBLIC_BASE_API_URL,
     NEXT_PUBLIC_BASE_URL: process.env.NEXT_PUBLIC_BASE_URL,
     NEXT_PUBLIC_REOWN_PROJECT_ID: process.env.NEXT_PUBLIC_REOWN_PROJECT_ID,
+    NEXT_PUBLIC_PAWFUND_ADDRESS: process.env.NEXT_PUBLIC_PAWFUND_ADDRESS,
     NEXT_PUBLIC_MOCK_SERVER: process.env.NEXT_PUBLIC_MOCK_SERVER,
   },
 })

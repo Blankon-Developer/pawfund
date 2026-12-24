@@ -3,6 +3,7 @@
 import { BackButton } from "@/components/back-button"
 import { MainContainer } from "@/components/main-container"
 import { H3, Text } from "@/components/typography"
+import { env } from "@/lib/env"
 import { Button } from "@/shadcn-ui/button"
 import { Separator } from "@/shadcn-ui/separator"
 import { formatDate } from "@/utils/format-date"
@@ -19,6 +20,9 @@ import { Fundraiser } from "../components/fundraiser"
 import { MoreCampaignsSection } from "../components/more-campaigns-section"
 
 function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
+  // One contract holds every campaign, so this is not specific to this one.
+  const contractAddress = env.NEXT_PUBLIC_PAWFUND_ADDRESS
+
   return (
     <MainContainer className="mt-6 px-1">
       <div className="flex items-center gap-1">
@@ -37,22 +41,26 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
 
           <CampaignImage isLoading={false} imageUrl={campaign.imageUrl} />
 
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground sm:hidden">
-              {maskAddress(campaign.contractAddress, 6)}
-            </p>
-            <p className="hidden text-sm text-muted-foreground sm:block">
-              {campaign.contractAddress}
-            </p>
-            <Link
-              target="_blank"
-              href={`https://eth-sepolia.blockscout.com/address/${campaign.contractAddress}`}
-              className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
-            >
-              <TelescopeIcon size={16} />
-              <p className="text-sm font-medium underline">View in Explorer</p>
-            </Link>
-          </div>
+          {contractAddress && (
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-muted-foreground sm:hidden">
+                {maskAddress(contractAddress, 6)}
+              </p>
+              <p className="hidden text-sm text-muted-foreground sm:block">
+                {contractAddress}
+              </p>
+              <Link
+                target="_blank"
+                href={`https://sepolia.basescan.org/address/${contractAddress}`}
+                className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
+              >
+                <TelescopeIcon size={16} />
+                <p className="text-sm font-medium underline">
+                  View in Explorer
+                </p>
+              </Link>
+            </div>
+          )}
 
           <Text>{campaign.shortDescription}</Text>
 
