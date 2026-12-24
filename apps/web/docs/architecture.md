@@ -168,6 +168,7 @@ src/utils/
 - JWT token persistence in cookie
 - SIWX session management in localStorage
 - ERC-20 USDC balance reading
+- Donation flow (approve USDC, then donate through the `Pawfund` contract)
 - API client with SSR cookie forwarding
 - MSW mock server infrastructure
 
@@ -177,7 +178,6 @@ src/utils/
 |---|---|---|
 | User onboarding / registration | Both | Role selection (FUNDRAISER or SUPPORTER) after first wallet connect. Triggered when `isNotRegistered === true` on AuthMeData |
 | Campaign detail page | Both | Full story, progress, donor count, fundraiser info |
-| Donation flow | SUPPORTER | Approve USDC → donate via smart contract |
 | Campaign creation | FUNDRAISER | Multi-step form to deploy a new campaign |
 | Campaign management | FUNDRAISER | View own campaigns, cancel campaigns |
 | Fund withdrawal | FUNDRAISER | Call `withdraw()` on campaign smart contract |

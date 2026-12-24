@@ -1,7 +1,7 @@
 "use client"
 
 import { USDCIcon } from "@/assets/icons/usdc"
-import { useHookForm } from "@/lib/hook-form"
+import { MIN_DONATION_USDC, useDonationForm } from "@/features/donation"
 import { Button } from "@/shadcn-ui/button"
 import { Field, FieldDescription, FieldError } from "@/shadcn-ui/field"
 import {
@@ -11,15 +11,15 @@ import {
 } from "@/shadcn-ui/input-group"
 import { Label } from "@/shadcn-ui/label"
 import { Progress } from "@/shadcn-ui/progress"
+import { Spinner } from "@/shadcn-ui/spinner"
 import { cn } from "@/utils"
 import { timeRemaining } from "@/utils/format-date"
 import { Calendar, Goal, HandHeart, Heart, Share } from "lucide-react"
 import numeral from "numeral"
 import { Controller } from "react-hook-form"
-import { toast } from "sonner"
-import z from "zod"
 
 type DonationFieldProps = {
+  campaignId?: string
   goalAmount: number
   donorCount: number
   endAt: string
@@ -27,35 +27,19 @@ type DonationFieldProps = {
   disabled?: boolean
 }
 
-const formSchema = z.object({
-  amount: z
-    .string()
-    .min(1, "Enter the donation amount you wish to give.")
-    .refine((v) => {
-      return parseFloat(v) > 0
-    }, "Donation cannot be 0"),
-})
-
 export function DonationField({
+  campaignId,
   donorCount,
   endAt,
   goalAmount,
   raisedAmount,
   disabled,
 }: DonationFieldProps) {
-  const form = useHookForm({
-    disabled,
-    schema: formSchema,
-    defaultValues: {
-      amount: "",
-    },
-  })
-
-  function handleSubmit(values: z.infer<typeof formSchema>) {
-    console.log(values)
-    toast.success("Succes Donate")
-    form.reset()
-  }
+  const { form, handleSubmit, isPending, isLocked, pendingLabel } =
+    useDonationForm({
+      campaignId,
+      disabled,
+    })
 
   const handleAmountChange = (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -119,10 +103,10 @@ export function DonationField({
           Enter your donation
         </Label>
         <FieldDescription className="">
-          There is no minimum donation amount.
+          The minimum donation is {MIN_DONATION_USDC} USDC.
         </FieldDescription>
 
-        <form id="donate-form" onSubmit={form.handleSubmit(handleSubmit)}>
+        <form id="donate-form" onSubmit={handleSubmit}>
           <Controller
             control={form.control}
             name="amount"
@@ -139,6 +123,7 @@ export function DonationField({
                       inputMode="decimal"
                       placeholder="0.00"
                       {...field}
+                      disabled={isLocked}
                       onChange={(e) => handleAmountChange(e, field.onChange)}
                     />
                   </InputGroup>
@@ -148,7 +133,7 @@ export function DonationField({
                 </Field>
                 <div className="mt-2 grid grid-cols-4 gap-2">
                   <ButtonSelectAmount
-                    disabled={disabled}
+                    disabled={isLocked}
                     amount="25"
                     selected={field.value == "25"}
                     onSelected={(amount) =>
@@ -159,7 +144,7 @@ export function DonationField({
                     }
                   />
                   <ButtonSelectAmount
-                    disabled={disabled}
+                    disabled={isLocked}
                     amount="50"
                     selected={field.value == "50"}
                     onSelected={(amount) =>
@@ -170,7 +155,7 @@ export function DonationField({
                     }
                   />
                   <ButtonSelectAmount
-                    disabled={disabled}
+                    disabled={isLocked}
                     amount="100"
                     selected={field.value == "100"}
                     onSelected={(amount) =>
@@ -181,7 +166,7 @@ export function DonationField({
                     }
                   />
                   <ButtonSelectAmount
-                    disabled={disabled}
+                    disabled={isLocked}
                     amount="200"
                     selected={field.value == "200"}
                     onSelected={(amount) =>
@@ -202,10 +187,10 @@ export function DonationField({
         className="mt-4 h-12 w-full"
         type="submit"
         form="donate-form"
-        disabled={disabled}
+        disabled={isLocked}
       >
-        <HandHeart />
-        Donate
+        {isPending ? <Spinner /> : <HandHeart />}
+        {pendingLabel ?? "Donate"}
       </Button>
       <Button
         variant={"secondary"}

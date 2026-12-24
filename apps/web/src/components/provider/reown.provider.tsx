@@ -1,5 +1,6 @@
 "use client"
 
+import { USDC_ADDRESS } from "@/constants/tokens"
 import { logout, useGetAuthMe } from "@/features/auth"
 import { env } from "@/lib/env"
 import { authedQueryKey } from "@/lib/react-query"
@@ -45,7 +46,7 @@ createAppKit({
   siweConfig: siweConfig,
   tokens: {
     [`eip155:${baseSepolia.id}`]: {
-      address: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", // USDC Base Sepolia
+      address: USDC_ADDRESS,
     },
   },
 })

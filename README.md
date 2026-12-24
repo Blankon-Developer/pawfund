@@ -49,7 +49,7 @@ bun run dev
   event indexing are planned to live directly in `apps/web` as a fullstack Next.js app.
 - The web app still opens campaigns by contract address (`/campaign/[address]`) instead of
   campaign ID (`bytes16` UUID).
-- The donate button does not send a transaction yet.
+- Donations are not synced back yet, so campaign totals do not change after a donation.
 - [apps/web/docs/web3-stack.md](apps/web/docs/web3-stack.md) still describes one contract per
   campaign.
 

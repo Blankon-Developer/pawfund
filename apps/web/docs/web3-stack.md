@@ -98,11 +98,7 @@ import { erc20Abi, parseUnits, formatUnits } from 'viem'
 
 > **Critical:** USDC uses 6 decimals. Always use `parseUnits(amount.toString(), 6)` when encoding amounts for contract calls.
 
-The USDC contract address is hardcoded in two places currently:
-- `src/components/provider/reown.provider.tsx` (AppKit `tokens` config)
-- `src/components/login-button.tsx` (USDC balance display)
-
-When building donation/withdrawal features, this address should be moved to a constant (e.g., `src/constants/tokens.ts`).
+Use `USDC_ADDRESS` and `USDC_DECIMALS` from [`src/constants/tokens.ts`](../src/constants/tokens.ts). Never hardcode them.
 
 ---
 
@@ -225,9 +221,11 @@ The contract calls live in `src/features/campaign/_shared/contract/`.
 
 ---
 
-## Donation Flow (Planned — not yet built)
+## Donation Flow
 
-Donating USDC to a campaign requires **two sequential transactions**:
+Implemented in [`src/features/donation/_shared/api/send-donation.ts`](../src/features/donation/_shared/api/send-donation.ts). Donate buttons use it through `useDonationForm` from `@/features/donation`.
+
+Donating USDC to a campaign takes up to **two sequential transactions**:
 
 ```mermaid
 sequenceDiagram
@@ -247,29 +245,11 @@ sequenceDiagram
     Frontend-->>Supporter: Donation confirmed 🎉
 ```
 
-**Step 1 — Approve:**
-```ts
-// Allow the Pawfund contract to spend the donor's USDC
-writeContract({
-  address: USDC_ADDRESS,
-  abi: erc20Abi,
-  functionName: 'approve',
-  args: [pawfundAddress, parseUnits(donationAmount.toString(), 6)],
-})
-```
-
-**Step 2 — Donate:**
-```ts
-// After approval is confirmed, call donate on the Pawfund contract
-writeContract({
-  address: pawfundAddress,
-  abi: pawfundAbi,
-  functionName: 'donate',
-  args: [campaignId, parseUnits(donationAmount.toString(), 6)],
-})
-```
-
-> Use `useWaitForTransactionReceipt` to wait for each transaction to be mined before proceeding to the next step.
+- **Before any wallet prompt**, the flow switches to Base Sepolia and checks that the contract is not paused, the campaign is registered and open, and the donor has enough USDC.
+- **Approve** covers exactly the donated amount, and is skipped when the current allowance is enough.
+- **Donate** is simulated first. The minimum is 1 USDC (`MIN_DONATION`).
+- If the donation was sent but cannot be confirmed in time, it throws `DonationUnconfirmedError`. Never show that as a failure: the donor could donate twice.
+- Campaign totals come from the database, so they do not change until contract events are synced.
 
 ---
 
