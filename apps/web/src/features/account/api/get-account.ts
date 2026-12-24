@@ -5,7 +5,7 @@ async function fundraiser(
   options?: Omit<ApiClientRequestOptions, "method">
 ): Promise<FundraiserAccountData> {
   const res = await apiClient.get<FundraiserAccountData>(
-    "/fundraiser/profile",
+    "/api/fundraiser/profile",
     options
   )
   return res.data
@@ -14,12 +14,10 @@ async function fundraiser(
 async function supporter(
   options?: Omit<ApiClientRequestOptions, "method">
 ): Promise<SupporterAccountData> {
-  const res = await apiClient
-    .get<SupporterAccountData>("/supporter/profile", options)
-    .catch((err) => {
-      console.log(err)
-      throw err
-    })
+  const res = await apiClient.get<SupporterAccountData>(
+    "/api/supporter/profile",
+    options
+  )
   return res.data
 }
 

@@ -1,3 +1,4 @@
+import { useGetAuthMe } from "@/features/auth"
 import { MutationConfig, queryClient } from "@/lib/react-query"
 import { useMutation } from "@tanstack/react-query"
 import { editAccount } from "../api/edit-account"
@@ -21,6 +22,9 @@ function useEditFundraiserAccount(
       queryClient.invalidateQueries({
         queryKey: useGetFundraiserAccount.queryOptions().queryKey,
       })
+      queryClient.invalidateQueries({
+        queryKey: useGetAuthMe.getQueryOptions().queryKey,
+      })
       mutationConfig.onSuccess?.(...args)
     },
     onSettled: (...args) => {
@@ -39,6 +43,9 @@ function useEditSupporterAccount(
     onSuccess: (...args) => {
       queryClient.invalidateQueries({
         queryKey: useGetSupporterAccount.queryOptions().queryKey,
+      })
+      queryClient.invalidateQueries({
+        queryKey: useGetAuthMe.getQueryOptions().queryKey,
       })
       mutationConfig.onSuccess?.(...args)
     },
