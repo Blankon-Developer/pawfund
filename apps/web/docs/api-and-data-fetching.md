@@ -270,11 +270,15 @@ The token is available from:
 | `POST` | `/api/uploads/campaign-image/presign` | Get pre-signed URL for campaign image upload | Yes (fundraiser) |
 | `POST` | `/api/register/supporter` | Register the signed-in wallet as a supporter | Yes |
 | `POST` | `/api/register/fundraiser` | Register the signed-in wallet as a fundraiser | Yes |
+| `GET` | `/api/fundraiser/profile` | Get the signed-in fundraiser's profile | Yes (fundraiser) |
+| `PUT` | `/api/fundraiser/profile` | Replace the signed-in fundraiser's profile. Omit `imageObjectKey` to keep the image, send `null` to remove it | Yes (fundraiser) |
+| `GET` | `/api/supporter/profile` | Get the signed-in supporter's profile | Yes (supporter) |
+| `PUT` | `/api/supporter/profile` | Replace the signed-in supporter's profile. Omit `imageObjectKey` to keep the image, send `null` to remove it | Yes (supporter) |
 | `POST` | `/api/uploads/profile-image/presign` | Get pre-signed URL for profile image upload | Yes |
 
 > Paths that start with `/api/` are route handlers in this app. The others still point to the mocked backend.
 >
-> More endpoints will be added as features are built (donations, withdrawal, profile, etc.).
+> More endpoints will be added as features are built (donations, withdrawal, etc.).
 
 ---
 
