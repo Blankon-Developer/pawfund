@@ -25,6 +25,8 @@ jobs:
     env:
       # Placeholders that satisfy src/lib/env.ts. Nothing here is deployed.
       IMAGES_REMOTE_PATTERNS: "https://images.example.com"
+      DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci"
+      AUTH_SESSION_SECRET: "ci-placeholder-ci-placeholder-ci-placeholder"
       NEXT_PUBLIC_MOCK_SERVER: "false"
       NEXT_PUBLIC_BASE_API_URL: "https://api.example.com"
       NEXT_PUBLIC_BASE_URL: "https://example.com"
