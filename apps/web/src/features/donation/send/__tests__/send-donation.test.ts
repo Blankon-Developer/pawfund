@@ -4,6 +4,7 @@ import {
   ContractFunctionExecutionError,
   ContractFunctionRevertedError,
   encodeErrorResult,
+  InsufficientFundsError,
   UserRejectedRequestError,
 } from "viem"
 import { donationFormSchema, toUsdcBaseUnits } from "../schema"
@@ -71,6 +72,15 @@ describe("donation error message", () => {
     )
 
     expect(getDonationErrorMessage(error)).toContain("rejected")
+  })
+
+  test("explains a missing network fee", () => {
+    const error = new ContractFunctionExecutionError(
+      new InsufficientFundsError(),
+      donateCall
+    )
+
+    expect(getDonationErrorMessage(error)).toContain("ETH")
   })
 
   test("keeps donor messages and hides unknown errors", () => {

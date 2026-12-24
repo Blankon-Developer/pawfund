@@ -1,6 +1,7 @@
 import {
   BaseError,
   ContractFunctionRevertedError,
+  InsufficientFundsError,
   UserRejectedRequestError,
   type Hash,
 } from "viem"
@@ -42,6 +43,9 @@ export function getDonationErrorMessage(error: unknown): string {
   if (error instanceof BaseError) {
     if (error.walk((e) => e instanceof UserRejectedRequestError)) {
       return "You rejected the request in your wallet."
+    }
+    if (error.walk((e) => e instanceof InsufficientFundsError)) {
+      return "Your wallet does not have enough ETH to pay the network fee."
     }
 
     const revert = error.walk((e) => e instanceof ContractFunctionRevertedError)
