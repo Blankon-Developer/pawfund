@@ -16,7 +16,6 @@ abstract contract PawfundTestBase is Test {
     uint48 internal constant ADMIN_TRANSFER_DELAY = 1 days;
 
     address internal admin;
-    address internal operator;
     address internal fundraiser;
     address internal otherFundraiser;
     address internal donor;
@@ -30,7 +29,6 @@ abstract contract PawfundTestBase is Test {
         vm.warp(START_AT);
 
         admin = makeAddr("admin");
-        operator = makeAddr("operator");
         fundraiser = makeAddr("fundraiser");
         otherFundraiser = makeAddr("otherFundraiser");
         donor = makeAddr("donor");
@@ -38,15 +36,15 @@ abstract contract PawfundTestBase is Test {
         stranger = makeAddr("stranger");
 
         usdc = new MockUSDC();
-        pawfund = new Pawfund(usdc, admin, operator, ADMIN_TRANSFER_DELAY);
+        pawfund = new Pawfund(usdc, admin, ADMIN_TRANSFER_DELAY);
 
         usdc.mint(donor, DONOR_BALANCE);
         usdc.mint(secondDonor, DONOR_BALANCE);
     }
 
     function _createCampaign(bytes16 campaignId, address campaignFundraiser) internal {
-        vm.prank(operator);
-        pawfund.createCampaign(campaignId, campaignFundraiser, GOAL_AMOUNT, END_AT);
+        vm.prank(campaignFundraiser);
+        pawfund.createCampaign(campaignId, GOAL_AMOUNT, END_AT);
     }
 
     function _donate(bytes16 campaignId, address from, uint256 amount) internal {

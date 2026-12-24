@@ -22,17 +22,16 @@ contract PawfundInvariantTest is Test {
         vm.warp(START_AT);
 
         address admin = makeAddr("admin");
-        address operator = makeAddr("operator");
         usdc = new MockUSDC();
-        pawfund = new Pawfund(usdc, admin, operator, 1 days);
+        pawfund = new Pawfund(usdc, admin, 1 days);
 
         for (uint256 i = 0; i < CAMPAIGN_COUNT; ++i) {
             bytes16 campaignId = bytes16(uint128(i + 1));
             address fundraiser = makeAddr(string.concat("fundraiser", vm.toString(i)));
             campaignIds.push(campaignId);
 
-            vm.prank(operator);
-            pawfund.createCampaign(campaignId, fundraiser, GOAL_AMOUNT, START_AT + (i + 1) * 7 days);
+            vm.prank(fundraiser);
+            pawfund.createCampaign(campaignId, GOAL_AMOUNT, START_AT + (i + 1) * 7 days);
         }
 
         address[] memory donors = new address[](DONOR_COUNT);

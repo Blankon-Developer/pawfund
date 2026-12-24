@@ -82,10 +82,10 @@ contract PawfundRecoverTest is PawfundTestBase {
         bytes32 adminRole = pawfund.DEFAULT_ADMIN_ROLE();
 
         vm.expectRevert(
-            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, operator, adminRole)
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, stranger, adminRole)
         );
-        vm.prank(operator);
-        pawfund.recoverToken(usdc, operator, 1);
+        vm.prank(stranger);
+        pawfund.recoverToken(usdc, stranger, 1);
     }
 
     function test_RevertWhen_RecoveryRecipientIsZero() external {

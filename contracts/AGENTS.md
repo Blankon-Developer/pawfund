@@ -43,4 +43,4 @@ Follow the Conventional Commit style, such as `feat: add ...`, `test: cover ...`
 
 ## Security & Configuration
 
-Never commit private keys or `.env`. Use an encrypted Foundry keystore for broadcasts. Validate changes against both Base Sepolia and Base mainnet configuration, but test on Sepolia before any mainnet deployment. All campaign funds share one contract, so treat per-campaign accounting, the `totalAllocated` invariant, role separation (cold admin, hot operator), withdrawal authorization, and campaign deadlines as security-sensitive. Pause must never block withdrawals, cancellations, or refunds.
+Never commit private keys or `.env`. Use an encrypted Foundry keystore for broadcasts. Validate changes against both Base Sepolia and Base mainnet configuration, but test on Sepolia before any mainnet deployment. All campaign funds share one contract, so treat per-campaign accounting, the `totalAllocated` invariant, admin authorization, fundraiser ownership (always the `createCampaign` caller), withdrawal authorization, and campaign deadlines as security-sensitive. Pause must never block withdrawals, cancellations, or refunds.
