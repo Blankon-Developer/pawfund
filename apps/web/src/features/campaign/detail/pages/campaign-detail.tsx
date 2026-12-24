@@ -22,6 +22,7 @@ import { MoreCampaignsSection } from "../components/more-campaigns-section"
 function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
   // One contract holds every campaign, so this is not specific to this one.
   const contractAddress = env.NEXT_PUBLIC_PAWFUND_ADDRESS
+  const isActive = campaign.status === "active"
 
   return (
     <MainContainer className="mt-6 px-1">
@@ -31,6 +32,17 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
         </BackButton>
         <H3>{campaign.title}</H3>
       </div>
+
+      {!isActive && (
+        <p
+          role="status"
+          className="mt-3 rounded-2xl bg-card px-4 py-3 text-sm font-medium"
+        >
+          {campaign.status === "cancelled"
+            ? "This campaign has been cancelled and no longer accepts donations."
+            : "This campaign has ended and no longer accepts donations."}
+        </p>
+      )}
 
       <div className="relative mt-3 flex flex-col gap-6 lg:flex-row">
         {/*  */}
@@ -80,6 +92,7 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
             donorCount={campaign.donorCount}
             goalAmount={campaign.goalAmount}
             endAt={campaign.endAt}
+            disabled={!isActive}
             className="lg:hidden"
           />
           <Button variant={"ghost"}>
@@ -93,6 +106,7 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
             donorCount={campaign.donorCount}
             goalAmount={campaign.goalAmount}
             endAt={campaign.endAt}
+            disabled={!isActive}
           />
         </div>
       </div>

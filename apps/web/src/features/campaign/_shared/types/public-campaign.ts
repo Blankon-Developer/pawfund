@@ -1,4 +1,4 @@
-export type CampaignStatus = "active" | "completed" | "canceled"
+export type CampaignStatus = "active" | "completed" | "cancelled"
 
 export type CampaignItemData = {
   id: string
