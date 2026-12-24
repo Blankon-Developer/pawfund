@@ -1,4 +1,10 @@
 export { getProfileImagePrefix } from "./image"
+export {
+  getFundraiserProfile,
+  getSupporterProfile,
+  updateFundraiserProfile,
+  updateSupporterProfile,
+} from "./profile"
 export { registerFundraiser, registerSupporter } from "./register"
 export {
   registerFundraiserSchema,
