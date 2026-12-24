@@ -5,9 +5,9 @@ export type FundraiserAccountData = {
     name: string
     phone: string
   }
-  socialUrl: string
+  socialUrl: string | null
   country: string
-  zipCode: number
+  zipCode: string
   imageUrl: string | null
   walletAddress: string
 }

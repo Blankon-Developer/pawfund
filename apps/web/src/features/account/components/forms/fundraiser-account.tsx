@@ -117,8 +117,8 @@ function FundraiserAccountForm({ className, id }: FundraiserAccountFormProps) {
         email: data.email,
         contactPerson: data.contactPerson,
         country: data.country,
-        socialUrl: data.socialUrl,
-        zipCode: String(data.zipCode),
+        socialUrl: data.socialUrl ?? "",
+        zipCode: data.zipCode,
       },
       { keepDirtyValues: isStale }
     )
