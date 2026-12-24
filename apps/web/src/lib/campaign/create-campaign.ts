@@ -1,11 +1,12 @@
 import "server-only"
 
+import { USDC_DECIMALS } from "@/constants/tokens"
 import { db } from "@/db"
 import { campaigns } from "@/db/schema"
 import type { FundraiserCampaignDetailData } from "@/features/campaign"
 import { getPublicObjectUrl } from "@/lib/storage"
 import { parseUnits } from "viem"
-import { USDC_DECIMALS, type CreateCampaignInput } from "./schema"
+import type { CreateCampaignInput } from "./schema"
 import { toUsdc } from "./usdc"
 
 function toFundraiserCampaignDetail(

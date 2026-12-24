@@ -1,11 +1,10 @@
 import "server-only"
 
+import { USDC_DECIMALS } from "@/constants/tokens"
 import { isObjectKeyUnder } from "@/lib/storage"
 import { isAtLeast24HoursFromNow } from "@/utils/format-date"
 import { z } from "zod"
 import { getCampaignImagePrefix } from "./image"
-
-export const USDC_DECIMALS = 6
 
 // Keeps every accepted amount exact as a JavaScript number.
 const MAX_GOAL_AMOUNT = 1_000_000_000

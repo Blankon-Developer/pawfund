@@ -15,9 +15,33 @@ import { useShallow } from "zustand/react/shallow"
 
 import { useCreateCampaignValuesStore } from "../../store"
 import { CampaignPreview } from "../campaign-preview"
-import { useCreateCampaign } from "@/features/campaign/_shared/hooks"
+import {
+  useCreateCampaign,
+  type CreateCampaignStep,
+} from "@/features/campaign/_shared/hooks"
 import { toast } from "sonner"
 import { useRouter } from "next/navigation"
+
+const stepMessages: Record<
+  CreateCampaignStep,
+  { title: string; description: string }
+> = {
+  saving: {
+    title: "Creating Campaign...",
+    description:
+      "This may take a few seconds, please do not close the window or navigate away.",
+  },
+  signing: {
+    title: "Confirm in Your Wallet...",
+    description:
+      "Approve the transaction in your wallet to register the campaign on the blockchain.",
+  },
+  confirming: {
+    title: "Waiting for Confirmation...",
+    description:
+      "The transaction was sent. Please do not close the window or navigate away.",
+  },
+}
 
 function CampaignPreviewForm({ className }: { className?: string }) {
   const { previous } = useStepperContext()
@@ -33,13 +57,16 @@ function CampaignPreviewForm({ className }: { className?: string }) {
 
   const router = useRouter()
 
-  const { mutate: createCampaign, isPending: createPending } =
-    useCreateCampaign({
-      onSuccess: () => {
-        resetValues()
-        router.replace("/my-campaigns")
-      },
-    })
+  const {
+    mutate: createCampaign,
+    isPending: createPending,
+    step,
+  } = useCreateCampaign({
+    onSuccess: () => {
+      resetValues()
+      router.replace("/my-campaigns")
+    },
+  })
 
   const handlePublish = () => {
     const isValuesFilled = getIsValuesFilled({
@@ -67,19 +94,17 @@ function CampaignPreviewForm({ className }: { className?: string }) {
 
   return (
     <>
-      <Dialog open={createPending}>
+      {/* Not modal while signing: a focus trap would block AppKit's own wallet dialogs. */}
+      <Dialog open={createPending} modal={step !== "signing"}>
         <DialogContent
           showCloseButton={false}
           onInteractOutside={(e) => e.preventDefault()}
         >
           <div className="flex flex-col items-center justify-center gap-2 p-4 text-center">
             <Text className="shimmer font-medium text-muted-foreground">
-              Creating Campaign...
+              {stepMessages[step].title}
             </Text>
-            <Text variant={"caption"}>
-              This may take a few seconds, please do not close the window or
-              navigate away.
-            </Text>
+            <Text variant={"caption"}>{stepMessages[step].description}</Text>
           </div>
         </DialogContent>
       </Dialog>
@@ -115,11 +140,15 @@ function CampaignPreviewForm({ className }: { className?: string }) {
         </div>
 
         <div className="mt-auto flex justify-between">
-          <Button variant={"outline"} onClick={previous}>
+          <Button
+            variant={"outline"}
+            onClick={previous}
+            disabled={createPending}
+          >
             <ArrowLeftIcon />
             Previous
           </Button>
-          <Button onClick={handlePublish}>
+          <Button onClick={handlePublish} disabled={createPending}>
             Publish Campaign
             <ArrowRightIcon />
           </Button>
