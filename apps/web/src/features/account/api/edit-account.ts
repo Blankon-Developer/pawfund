@@ -23,14 +23,14 @@ async function fundraiser(
   params: EditFundraiserProfileParams,
   options?: Omit<ApiClientRequestOptions, "method" | "body">
 ): Promise<void> {
-  await apiClient.put("/fundraiser/profile", params, options)
+  await apiClient.put("/api/fundraiser/profile", params, options)
 }
 
 async function supporter(
   params: EditSupporterProfileParams,
   options?: Omit<ApiClientRequestOptions, "method" | "body">
 ): Promise<void> {
-  await apiClient.put("/supporter/profile", params, options)
+  await apiClient.put("/api/supporter/profile", params, options)
 }
 
 export const editAccount = {
