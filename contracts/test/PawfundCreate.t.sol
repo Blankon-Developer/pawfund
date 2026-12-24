@@ -16,19 +16,16 @@ contract PawfundCreateTest is PawfundTestBase {
         assertEq(pawfund.defaultAdmin(), admin);
         assertEq(pawfund.defaultAdminDelay(), ADMIN_TRANSFER_DELAY);
         assertTrue(pawfund.hasRole(pawfund.DEFAULT_ADMIN_ROLE(), admin));
-        assertTrue(pawfund.hasRole(pawfund.OPERATOR_ROLE(), operator));
-        assertFalse(pawfund.hasRole(pawfund.OPERATOR_ROLE(), admin));
-        assertFalse(pawfund.hasRole(pawfund.DEFAULT_ADMIN_ROLE(), operator));
     }
 
     function test_RevertWhen_USDCIsZero() external {
         vm.expectRevert(abi.encodeWithSelector(Pawfund.InvalidUSDC.selector, address(0)));
-        new Pawfund(MockUSDC(address(0)), admin, operator, ADMIN_TRANSFER_DELAY);
+        new Pawfund(MockUSDC(address(0)), admin, ADMIN_TRANSFER_DELAY);
     }
 
     function test_RevertWhen_USDCIsNotAContract() external {
         vm.expectRevert(abi.encodeWithSelector(Pawfund.InvalidUSDC.selector, stranger));
-        new Pawfund(MockUSDC(stranger), admin, operator, ADMIN_TRANSFER_DELAY);
+        new Pawfund(MockUSDC(stranger), admin, ADMIN_TRANSFER_DELAY);
     }
 
     function test_RevertWhen_AdminIsZero() external {
@@ -37,12 +34,7 @@ contract PawfundCreateTest is PawfundTestBase {
                 IAccessControlDefaultAdminRules.AccessControlInvalidDefaultAdmin.selector, address(0)
             )
         );
-        new Pawfund(usdc, address(0), operator, ADMIN_TRANSFER_DELAY);
-    }
-
-    function test_RevertWhen_OperatorIsZero() external {
-        vm.expectRevert(Pawfund.InvalidOperator.selector);
-        new Pawfund(usdc, admin, address(0), ADMIN_TRANSFER_DELAY);
+        new Pawfund(usdc, address(0), ADMIN_TRANSFER_DELAY);
     }
 
     function test_CreateCampaignStoresConfiguration() external {
@@ -80,8 +72,8 @@ contract PawfundCreateTest is PawfundTestBase {
         _createCampaign(CAMPAIGN_ID, fundraiser);
 
         vm.expectRevert(abi.encodeWithSelector(Pawfund.CampaignAlreadyExists.selector, CAMPAIGN_ID));
-        vm.prank(operator);
-        pawfund.createCampaign(CAMPAIGN_ID, otherFundraiser, GOAL_AMOUNT + 1, END_AT + 1);
+        vm.prank(otherFundraiser);
+        pawfund.createCampaign(CAMPAIGN_ID, GOAL_AMOUNT + 1, END_AT + 1);
 
         Pawfund.Campaign memory campaign = pawfund.getCampaign(CAMPAIGN_ID);
         assertEq(campaign.fundraiser, fundraiser);
@@ -90,9 +82,9 @@ contract PawfundCreateTest is PawfundTestBase {
     }
 
     function test_FailedCreateLeavesCampaignIdAvailable() external {
-        vm.expectRevert(Pawfund.InvalidFundraiser.selector);
-        vm.prank(operator);
-        pawfund.createCampaign(CAMPAIGN_ID, address(0), GOAL_AMOUNT, END_AT);
+        vm.expectRevert(Pawfund.InvalidGoalAmount.selector);
+        vm.prank(fundraiser);
+        pawfund.createCampaign(CAMPAIGN_ID, 0, END_AT);
 
         assertFalse(pawfund.campaignExists(CAMPAIGN_ID));
 
@@ -103,68 +95,47 @@ contract PawfundCreateTest is PawfundTestBase {
 
     function test_RevertWhen_CampaignIdIsZero() external {
         vm.expectRevert(Pawfund.InvalidCampaignId.selector);
-        vm.prank(operator);
-        pawfund.createCampaign(bytes16(0), fundraiser, GOAL_AMOUNT, END_AT);
+        vm.prank(fundraiser);
+        pawfund.createCampaign(bytes16(0), GOAL_AMOUNT, END_AT);
     }
 
-    function test_RevertWhen_NonOperatorCreatesCampaign() external {
-        bytes32 operatorRole = pawfund.OPERATOR_ROLE();
+    function testFuzz_AnyoneCanCreateCampaignAsFundraiser(address caller) external {
+        vm.assume(caller != address(0));
 
-        vm.expectRevert(
-            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, stranger, operatorRole)
-        );
-        vm.prank(stranger);
-        pawfund.createCampaign(CAMPAIGN_ID, fundraiser, GOAL_AMOUNT, END_AT);
-    }
+        vm.expectEmit(true, true, false, true, address(pawfund));
+        emit Pawfund.CampaignCreated(CAMPAIGN_ID, caller, GOAL_AMOUNT, END_AT);
+        vm.prank(caller);
+        pawfund.createCampaign(CAMPAIGN_ID, GOAL_AMOUNT, END_AT);
 
-    function test_RevertWhen_AdminWithoutOperatorRoleCreatesCampaign() external {
-        bytes32 operatorRole = pawfund.OPERATOR_ROLE();
-
-        vm.expectRevert(
-            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, admin, operatorRole)
-        );
-        vm.prank(admin);
-        pawfund.createCampaign(CAMPAIGN_ID, fundraiser, GOAL_AMOUNT, END_AT);
-    }
-
-    function test_RevertWhen_FundraiserIsZero() external {
-        vm.expectRevert(Pawfund.InvalidFundraiser.selector);
-        vm.prank(operator);
-        pawfund.createCampaign(CAMPAIGN_ID, address(0), GOAL_AMOUNT, END_AT);
-    }
-
-    function test_RevertWhen_FundraiserIsPawfundContract() external {
-        vm.expectRevert(Pawfund.InvalidFundraiser.selector);
-        vm.prank(operator);
-        pawfund.createCampaign(CAMPAIGN_ID, address(pawfund), GOAL_AMOUNT, END_AT);
+        assertEq(pawfund.getCampaign(CAMPAIGN_ID).fundraiser, caller);
     }
 
     function test_RevertWhen_GoalAmountIsZero() external {
         vm.expectRevert(Pawfund.InvalidGoalAmount.selector);
-        vm.prank(operator);
-        pawfund.createCampaign(CAMPAIGN_ID, fundraiser, 0, END_AT);
+        vm.prank(fundraiser);
+        pawfund.createCampaign(CAMPAIGN_ID, 0, END_AT);
     }
 
     function test_RevertWhen_GoalAmountExceedsMax() external {
         uint256 tooLarge = pawfund.MAX_SUPPORTED_VALUE() + 1;
 
         vm.expectRevert(Pawfund.InvalidGoalAmount.selector);
-        vm.prank(operator);
-        pawfund.createCampaign(CAMPAIGN_ID, fundraiser, tooLarge, END_AT);
+        vm.prank(fundraiser);
+        pawfund.createCampaign(CAMPAIGN_ID, tooLarge, END_AT);
     }
 
     function test_RevertWhen_EndAtIsNotInFuture() external {
         vm.expectRevert(abi.encodeWithSelector(Pawfund.InvalidEndAt.selector, START_AT));
-        vm.prank(operator);
-        pawfund.createCampaign(CAMPAIGN_ID, fundraiser, GOAL_AMOUNT, START_AT);
+        vm.prank(fundraiser);
+        pawfund.createCampaign(CAMPAIGN_ID, GOAL_AMOUNT, START_AT);
     }
 
     function test_RevertWhen_EndAtExceedsMax() external {
         uint256 tooLarge = pawfund.MAX_SUPPORTED_VALUE() + 1;
 
         vm.expectRevert(abi.encodeWithSelector(Pawfund.InvalidEndAt.selector, tooLarge));
-        vm.prank(operator);
-        pawfund.createCampaign(CAMPAIGN_ID, fundraiser, GOAL_AMOUNT, tooLarge);
+        vm.prank(fundraiser);
+        pawfund.createCampaign(CAMPAIGN_ID, GOAL_AMOUNT, tooLarge);
     }
 
     function test_RevertWhen_GettingUnknownCampaign() external {
@@ -174,34 +145,14 @@ contract PawfundCreateTest is PawfundTestBase {
         pawfund.getCampaign(CAMPAIGN_ID);
     }
 
-    function test_AdminCanGrantAndRevokeOperator() external {
-        address newOperator = makeAddr("newOperator");
-        bytes32 operatorRole = pawfund.OPERATOR_ROLE();
-
-        vm.startPrank(admin);
-        pawfund.grantRole(operatorRole, newOperator);
-        pawfund.revokeRole(operatorRole, operator);
-        vm.stopPrank();
-
-        vm.prank(newOperator);
-        pawfund.createCampaign(CAMPAIGN_ID, fundraiser, GOAL_AMOUNT, END_AT);
-
-        vm.expectRevert(
-            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, operator, operatorRole)
-        );
-        vm.prank(operator);
-        pawfund.createCampaign(OTHER_CAMPAIGN_ID, fundraiser, GOAL_AMOUNT, END_AT);
-    }
-
-    function test_RevertWhen_OperatorGrantsRoles() external {
-        bytes32 operatorRole = pawfund.OPERATOR_ROLE();
+    function test_RevertWhen_NonAdminGrantsRoles() external {
         bytes32 adminRole = pawfund.DEFAULT_ADMIN_ROLE();
 
         vm.expectRevert(
-            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, operator, adminRole)
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, stranger, adminRole)
         );
-        vm.prank(operator);
-        pawfund.grantRole(operatorRole, stranger);
+        vm.prank(stranger);
+        pawfund.grantRole(keccak256("ANY_ROLE"), stranger);
     }
 
     function test_AdminTransferRequiresDelayAndAcceptance() external {

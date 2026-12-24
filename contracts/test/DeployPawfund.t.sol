@@ -29,14 +29,12 @@ contract DeployPawfundTest is Test {
         deployment.usdcForChain(1);
     }
 
-    function test_RunDeploysWithConfiguredRoles() external {
+    function test_RunDeploysWithConfiguredAdmin() external {
         address admin = makeAddr("admin");
-        address operator = makeAddr("operator");
 
         vm.chainId(84532);
         vm.etch(BASE_SEPOLIA_USDC, address(new MockUSDC()).code);
         vm.setEnv("PAWFUND_ADMIN", vm.toString(admin));
-        vm.setEnv("PAWFUND_OPERATOR", vm.toString(operator));
         vm.setEnv("PAWFUND_ADMIN_TRANSFER_DELAY", "3600");
 
         Pawfund pawfund = deployment.run();
@@ -44,7 +42,5 @@ contract DeployPawfundTest is Test {
         assertEq(address(pawfund.usdc()), BASE_SEPOLIA_USDC);
         assertEq(pawfund.defaultAdmin(), admin);
         assertEq(pawfund.defaultAdminDelay(), 3600);
-        assertTrue(pawfund.hasRole(pawfund.OPERATOR_ROLE(), operator));
-        assertFalse(pawfund.hasRole(pawfund.OPERATOR_ROLE(), admin));
     }
 }

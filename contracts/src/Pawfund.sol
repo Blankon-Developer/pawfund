@@ -29,9 +29,7 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
     }
 
     error InvalidUSDC(address token);
-    error InvalidOperator();
     error InvalidCampaignId();
-    error InvalidFundraiser();
     error InvalidGoalAmount();
     error InvalidEndAt(uint256 endAt);
     error CampaignAlreadyExists(bytes16 campaignId);
@@ -61,7 +59,6 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
     event RefundClaimed(bytes16 indexed campaignId, address indexed donor, uint256 amount, uint256 totalRefunded);
     event TokenRecovered(address indexed token, address indexed to, uint256 amount);
 
-    bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
     uint256 public constant MIN_DONATION = 1e6;
     uint256 public constant MAX_SUPPORTED_VALUE = (1 << 63) - 1;
 
@@ -72,35 +69,27 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
     mapping(bytes16 campaignId => mapping(address donor => uint256 amount)) public donatedAmount;
     mapping(bytes16 campaignId => mapping(address donor => bool claimed)) public refundClaimed;
 
-    constructor(IERC20 usdc_, address admin, address operator, uint48 adminTransferDelay)
+    constructor(IERC20 usdc_, address admin, uint48 adminTransferDelay)
         AccessControlDefaultAdminRules(adminTransferDelay, admin)
     {
         address token = address(usdc_);
         if (token == address(0) || token.code.length == 0) {
             revert InvalidUSDC(token);
         }
-        if (operator == address(0)) {
-            revert InvalidOperator();
-        }
 
         usdc = usdc_;
-        _grantRole(OPERATOR_ROLE, operator);
     }
 
-    function createCampaign(bytes16 campaignId, address fundraiser, uint256 goalAmount, uint256 endAt)
-        external
-        onlyRole(OPERATOR_ROLE)
-        whenNotPaused
-    {
+    /// @notice Registers a campaign with the caller as its fundraiser. Open to anyone.
+    /// @dev Each `campaignId` belongs to the first caller that registers it, so off-chain consumers must check the
+    /// emitted fundraiser, goal, and end time against their own records before trusting a campaign.
+    function createCampaign(bytes16 campaignId, uint256 goalAmount, uint256 endAt) external whenNotPaused {
         if (campaignId == bytes16(0)) {
             revert InvalidCampaignId();
         }
         Campaign storage campaign = _campaigns[campaignId];
         if (campaign.fundraiser != address(0)) {
             revert CampaignAlreadyExists(campaignId);
-        }
-        if (fundraiser == address(0) || fundraiser == address(this)) {
-            revert InvalidFundraiser();
         }
         if (goalAmount == 0 || goalAmount > MAX_SUPPORTED_VALUE) {
             revert InvalidGoalAmount();
@@ -110,11 +99,11 @@ contract Pawfund is AccessControlDefaultAdminRules, Pausable, ReentrancyGuardTra
             revert InvalidEndAt(endAt);
         }
 
-        campaign.fundraiser = fundraiser;
+        campaign.fundraiser = msg.sender;
         campaign.endAt = endAt.toUint64();
         campaign.goalAmount = goalAmount.toUint128();
 
-        emit CampaignCreated(campaignId, fundraiser, goalAmount, endAt);
+        emit CampaignCreated(campaignId, msg.sender, goalAmount, endAt);
     }
 
     function donate(bytes16 campaignId, uint256 amount) external nonReentrant whenNotPaused {

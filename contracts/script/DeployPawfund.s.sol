@@ -21,18 +21,16 @@ contract DeployPawfund is Script {
 
     function run() external returns (Pawfund pawfund) {
         address admin = vm.envAddress("PAWFUND_ADMIN");
-        address operator = vm.envAddress("PAWFUND_OPERATOR");
         uint48 adminTransferDelay =
             SafeCast.toUint48(vm.envOr("PAWFUND_ADMIN_TRANSFER_DELAY", DEFAULT_ADMIN_TRANSFER_DELAY));
         address usdc = usdcForChain(block.chainid);
 
         vm.startBroadcast();
-        pawfund = new Pawfund(IERC20(usdc), admin, operator, adminTransferDelay);
+        pawfund = new Pawfund(IERC20(usdc), admin, adminTransferDelay);
         vm.stopBroadcast();
 
         console2.log("Pawfund:", address(pawfund));
         console2.log("Admin:", admin);
-        console2.log("Operator:", operator);
         console2.log("Admin transfer delay (s):", uint256(adminTransferDelay));
         console2.log("USDC:", usdc);
         console2.log("Chain ID:", block.chainid);

@@ -14,8 +14,9 @@ Each project is independent. Run its commands from its own folder.
 
 ## How the projects connect
 
-1. A fundraiser creates a campaign in the Next.js app, which stores campaign metadata and registers
-   the campaign on-chain via `Pawfund.createCampaign` with the campaign UUID encoded as `bytes16`.
+1. A fundraiser creates a campaign in the Next.js app, which stores campaign metadata. The
+   fundraiser's own wallet then registers it on-chain via `Pawfund.createCampaign` with the campaign
+   UUID encoded as `bytes16`. Anyone can create a campaign, and the caller becomes its fundraiser.
 2. Supporters donate USDC directly to the `Pawfund` contract for a given `campaignId`.
 3. Contract events are synced back to the app (e.g. via webhooks or log indexing) to update
    donations and totals.

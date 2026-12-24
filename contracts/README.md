@@ -15,25 +15,25 @@ a single Alchemy Custom Webhook instead of scanning many contract addresses.
 
 | Role | Holder | Can do |
 | --- | --- | --- |
-| `DEFAULT_ADMIN_ROLE` | Cold wallet | `pause`, `unpause`, grant/revoke `OPERATOR_ROLE`, `recoverToken` |
-| `OPERATOR_ROLE` | Backend hot wallet | `createCampaign` only |
-| Campaign fundraiser | Wallet set at creation | `withdraw`, `cancelCampaign` for that campaign |
+| `DEFAULT_ADMIN_ROLE` | Cold wallet | `pause`, `unpause`, `recoverToken` |
+| Anyone | Any wallet | `createCampaign`, becoming the fundraiser of that campaign |
+| Campaign fundraiser | Wallet that created the campaign | `withdraw`, `cancelCampaign` for that campaign |
 | Donor | Anyone | `donate`, `donateFor`, `claimRefund` |
 
 - Admin management uses OpenZeppelin `AccessControlDefaultAdminRules`: there is exactly one admin,
   transfers are two-step (`beginDefaultAdminTransfer`, then `acceptDefaultAdminTransfer` by the new
   admin after `defaultAdminDelay()` seconds), and renouncing requires a scheduled transfer to the
   zero address.
-- The operator never has access to funds. If its key leaks, the admin revokes it and grants a new
-  operator.
+- Creating a campaign needs no role. The fundraiser is always `msg.sender`, so nobody can register a
+  campaign on behalf of another wallet.
 - The contract is not upgradeable. A new version is a new deployment at a new address.
 
 ### Campaigns
 
 - `campaignId` is the backend UUID as `bytes16`. Each id can be registered once
-  (`CampaignAlreadyExists`).
-- `createCampaign(bytes16 campaignId, address fundraiser, uint256 goalAmount, uint256 endAt)` keeps
-  the same parameters as the old factory.
+  (`CampaignAlreadyExists`) and belongs to the first wallet that registers it.
+- `createCampaign(bytes16 campaignId, uint256 goalAmount, uint256 endAt)` can be called by anyone and
+  records the caller as the fundraiser.
 - `donate(campaignId, amount)` and `donateFor(campaignId, donor, amount)` accept USDC (at least
   `MIN_DONATION = 1_000_000`, i.e., 1 USDC) until `endAt` and count distinct donors in `donorCount`.
   `donateFor` pulls USDC from `msg.sender` while attributing the donation and refund rights to `donor`.
@@ -108,7 +108,6 @@ Environment variables used by the deployment script:
 | Variable | Meaning |
 | --- | --- |
 | `PAWFUND_ADMIN` | Cold wallet that receives `DEFAULT_ADMIN_ROLE` |
-| `PAWFUND_OPERATOR` | Backend wallet that receives `OPERATOR_ROLE` |
 | `PAWFUND_ADMIN_TRANSFER_DELAY` | Optional, seconds before an admin transfer can be accepted (default `86400`) |
 
 The public RPC endpoints in `.env.example` are rate-limited. Use a dedicated provider for
@@ -151,13 +150,13 @@ receipt; the backend needs it to backfill events that happened before the webhoo
 Convert the backend UUID directly to its 16 RFC-4122 bytes. For example,
 `550e8400-e29b-41d4-a716-446655440000` becomes `0x550e8400e29b41d4a716446655440000`.
 
-Create a campaign (operator):
+Create a campaign (the sending wallet becomes the fundraiser):
 
 ```shell
 cast send <PAWFUND_ADDRESS> \
-  "createCampaign(bytes16,address,uint256,uint256)" \
-  0x550e8400e29b41d4a716446655440000 <FUNDRAISER_ADDRESS> 10000000000 <END_AT_TIMESTAMP> \
-  --rpc-url base_sepolia --account pawfund-operator
+  "createCampaign(bytes16,uint256,uint256)" \
+  0x550e8400e29b41d4a716446655440000 10000000000 <END_AT_TIMESTAMP> \
+  --rpc-url base_sepolia --account fundraiser
 ```
 
 Donate 25 USDC (donor approves the Pawfund contract, not a campaign address):
@@ -206,8 +205,7 @@ totalRefunded, donorCount`. Other views: `campaignExists`, `campaignBalance`, `d
 `refundClaimed`, `refundableAmount`, `refundLiability`, `withdrawableBalance`, `totalAllocated`,
 `unallocatedBalance`, `MIN_DONATION`, `MAX_SUPPORTED_VALUE`.
 
-Admin actions (`--account pawfund-admin`): `grantRole(bytes32,address)` and
-`revokeRole(bytes32,address)` with `cast keccak "OPERATOR_ROLE"`, `pause()`, `unpause()`,
+Admin actions (`--account pawfund-admin`): `pause()`, `unpause()`,
 `recoverToken(address,address,uint256)`, and `beginDefaultAdminTransfer(address)`.
 
 ## Alchemy Custom Webhook
@@ -279,6 +277,12 @@ Decoding notes:
 
 ### Backend handling notes
 
+- `CampaignCreated` is untrusted input because anyone can create a campaign. Ignore unknown
+  `campaignId` values, and publish a campaign only when the event's `fundraiser`, `goalAmount`, and
+  `endAt` match the stored campaign.
+- Anyone who learns a UUID before it is registered can register it first and become its fundraiser.
+  Do not expose unregistered UUIDs publicly. If an id is taken by another wallet, assign the campaign
+  a new UUID.
 - Verify the `X-Alchemy-Signature` header: an HMAC-SHA256 hex digest of the **raw** request body,
   keyed with the webhook signing key. Reject requests that do not match.
 - Logs are under `event.data.block.logs`, and the block number, hash, and timestamp are under

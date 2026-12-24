@@ -30,13 +30,13 @@ contract PawfundPauseTest is PawfundTestBase {
         assertFalse(pawfund.paused());
     }
 
-    function test_RevertWhen_OperatorPauses() external {
+    function test_RevertWhen_NonAdminPauses() external {
         bytes32 adminRole = pawfund.DEFAULT_ADMIN_ROLE();
 
         vm.expectRevert(
-            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, operator, adminRole)
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, stranger, adminRole)
         );
-        vm.prank(operator);
+        vm.prank(stranger);
         pawfund.pause();
     }
 
@@ -55,8 +55,8 @@ contract PawfundPauseTest is PawfundTestBase {
         _pause();
 
         vm.expectRevert(Pausable.EnforcedPause.selector);
-        vm.prank(operator);
-        pawfund.createCampaign(OTHER_CAMPAIGN_ID, otherFundraiser, GOAL_AMOUNT, END_AT);
+        vm.prank(otherFundraiser);
+        pawfund.createCampaign(OTHER_CAMPAIGN_ID, GOAL_AMOUNT, END_AT);
     }
 
     function test_RevertWhen_DonatingWhilePaused() external {
