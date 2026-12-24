@@ -24,7 +24,6 @@ type DonationFieldProps = {
   donorCount: number
   endAt: string
   raisedAmount: number
-  contractAddress: string
   disabled?: boolean
 }
 

@@ -77,7 +77,6 @@ export function CampaignPreview() {
           <CampaignStory story={story!} />
           {/* Floating donation field for mobile */}
           <FloatingDonationField
-            contractAddress={dummyAddress}
             raisedAmount={0}
             donorCount={0}
             goalAmount={goalAmount!}
@@ -90,7 +89,6 @@ export function CampaignPreview() {
         <div className="hidden flex-[1.4] pt-8.5 @5xl:block">
           <DonationField
             disabled
-            contractAddress={dummyAddress}
             raisedAmount={0}
             donorCount={0}
             goalAmount={goalAmount!}

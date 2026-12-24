@@ -64,11 +64,10 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
           <Separator />
           <CampaignStory story={campaign.story} />
           <Separator />
-          <Donors contractAddress={campaign.contractAddress} />
+          <Donors />
           {/* <Separator /> */}
           {/* Floating donation field for mobile */}
           <FloatingDonationField
-            contractAddress={campaign.contractAddress}
             raisedAmount={campaign.raisedAmount}
             donorCount={campaign.donorCount}
             goalAmount={campaign.goalAmount}
@@ -82,7 +81,6 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
         {/*  */}
         <div className="hidden flex-[1.4] pt-8.5 lg:block">
           <DonationField
-            contractAddress={campaign.contractAddress}
             raisedAmount={campaign.raisedAmount}
             donorCount={campaign.donorCount}
             goalAmount={campaign.goalAmount}
