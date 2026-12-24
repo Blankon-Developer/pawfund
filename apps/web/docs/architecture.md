@@ -122,6 +122,7 @@ src/lib/
 ├── auth/                   # Server only: sessions, SIWE, route guards, JSON responses
 ├── campaign/               # Server only: campaign validation and persistence
 ├── storage/                # Server only: presigned uploads and public URLs (S3-compatible)
+├── user/                   # Server only: registration and profile images
 ├── env.ts                  # Type-safe env vars via @t3-oss/env-nextjs
 ├── wagmi-adapter.ts        # Wagmi adapter + network config (Base Sepolia)
 ├── siwe-config.ts          # SIWE (Sign-In with Ethereum) config
