@@ -130,17 +130,14 @@ const { data, isLoading } = useErc20TokenBalance({
 
 ## Smart Contract Architecture
 
-Each campaign is represented by its **own deployed smart contract**. The backend tracks the `contractAddress` for each campaign.
+All campaigns share **one** `Pawfund` contract (`NEXT_PUBLIC_PAWFUND_ADDRESS`). A campaign is identified by its UUID (`campaign.id`), encoded as `bytes16` for contract calls. A contract address never identifies a campaign.
 
-The `CampaignDetail` type includes:
 ```ts
-type CampaignDetail = {
-  contractAddress: string  // The campaign's smart contract address
-  // ...other fields
-}
+// 'xxxxxxxx-xxxx-...' → '0xxxxxxxxxxxxx...' (bytes16)
+const campaignId = `0x${campaign.id.replaceAll('-', '')}` as const
 ```
 
-All on-chain interactions (donations, withdrawals) target `contractAddress` as the contract.
+All on-chain interactions (donations, withdrawals, refunds) call the shared contract and pass `campaignId`. In the examples below, `pawfundAddress` is that contract and `pawfundAbi` its ABI.
 
 ---
 
@@ -154,9 +151,10 @@ Use `useReadContract` (single call) or `useReadContracts` (multicall batch):
 import { useReadContract } from 'wagmi'
 
 const { data } = useReadContract({
-  address: campaignContractAddress,
-  abi: campaignAbi,
-  functionName: 'getRaisedAmount',
+  address: pawfundAddress,
+  abi: pawfundAbi,
+  functionName: 'getCampaign',
+  args: [campaignId],
 })
 ```
 
@@ -170,10 +168,10 @@ import { parseUnits } from 'viem'
 
 // Step 1: Simulate to check for errors and get request
 const { data: simulateData } = useSimulateContract({
-  address: campaignContractAddress,
-  abi: campaignAbi,
+  address: pawfundAddress,
+  abi: pawfundAbi,
   functionName: 'donate',
-  args: [parseUnits('10', 6)],  // 10 USDC (6 decimals)
+  args: [campaignId, parseUnits('10', 6)],  // 10 USDC (6 decimals)
 })
 
 // Step 2: Execute the transaction
@@ -193,38 +191,38 @@ sequenceDiagram
     participant Supporter
     participant Frontend
     participant USDC Contract
-    participant Campaign Contract
+    participant Pawfund Contract
 
     Supporter->>Frontend: Enter donation amount
-    Frontend->>USDC Contract: approve(campaignContractAddress, amount)
+    Frontend->>USDC Contract: approve(pawfundAddress, amount)
     USDC Contract-->>Supporter: Wallet prompt to sign approval
     Supporter->>USDC Contract: Signs ✅
-    Frontend->>Campaign Contract: donate(amount)
-    Campaign Contract-->>Supporter: Wallet prompt to sign donation
-    Supporter->>Campaign Contract: Signs ✅
-    Campaign Contract->>Campaign Contract: Transfers USDC from donor to contract
+    Frontend->>Pawfund Contract: donate(campaignId, amount)
+    Pawfund Contract-->>Supporter: Wallet prompt to sign donation
+    Supporter->>Pawfund Contract: Signs ✅
+    Pawfund Contract->>Pawfund Contract: Transfers USDC from donor to contract
     Frontend-->>Supporter: Donation confirmed 🎉
 ```
 
 **Step 1 — Approve:**
 ```ts
-// Allow the campaign contract to spend the donor's USDC
+// Allow the Pawfund contract to spend the donor's USDC
 writeContract({
   address: USDC_ADDRESS,
   abi: erc20Abi,
   functionName: 'approve',
-  args: [campaignContractAddress, parseUnits(donationAmount.toString(), 6)],
+  args: [pawfundAddress, parseUnits(donationAmount.toString(), 6)],
 })
 ```
 
 **Step 2 — Donate:**
 ```ts
-// After approval is confirmed, call donate on the campaign contract
+// After approval is confirmed, call donate on the Pawfund contract
 writeContract({
-  address: campaignContractAddress,
-  abi: campaignAbi,
+  address: pawfundAddress,
+  abi: pawfundAbi,
   functionName: 'donate',
-  args: [parseUnits(donationAmount.toString(), 6)],
+  args: [campaignId, parseUnits(donationAmount.toString(), 6)],
 })
 ```
 
@@ -234,17 +232,18 @@ writeContract({
 
 ## Fund Withdrawal Flow (Planned — FUNDRAISER only)
 
-Only the campaign creator (fundraiser) can call `withdraw()`. The smart contract enforces this.
+Only the campaign creator (fundraiser) can call `withdraw(campaignId, amount)`. The smart contract enforces this.
 
 ```ts
 writeContract({
-  address: campaignContractAddress,
-  abi: campaignAbi,
+  address: pawfundAddress,
+  abi: pawfundAbi,
   functionName: 'withdraw',
+  args: [campaignId, amount],
 })
 ```
 
-This transfers all collected USDC from the campaign contract to the fundraiser's wallet.
+This transfers `amount` of the campaign's available USDC from the Pawfund contract to the fundraiser's wallet.
 
 ---
 
