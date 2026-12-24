@@ -1,4 +1,4 @@
-import { getCampaignByAddress } from "./campaign-by-address"
+import { getCampaignById } from "./campaign-by-id"
 import { getCampaigns } from "./campaigns"
 
-export const campaignsHandlers = [getCampaigns, getCampaignByAddress]
+export const campaignsHandlers = [getCampaigns, getCampaignById]
