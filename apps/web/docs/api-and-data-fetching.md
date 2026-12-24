@@ -196,7 +196,7 @@ import { FundraiserCampaignDetailData } from '../types'
 // Step 1: get a pre-signed URL for file upload
 async function getPresignImage(params: { contentType: string; size: number }) {
   const res = await apiClient.post<{ objectKey: string; url: string }>(
-    '/uploads/campaign-image/presign',
+    '/api/uploads/campaign-image/presign',
     params
   )
   return res.data
@@ -229,23 +229,15 @@ async function createCampaign(
   const { objectKey: imageObjectKey } = await uploadImage(image)
 
   const res = await apiClient.post<FundraiserCampaignDetailData>(
-    '/fundraiser/campaigns',
+    '/api/fundraiser/campaigns',
     { ...body, imageObjectKey },
-    {
-      ...options,
-      headers: {
-        ...options?.headers,
-        'Idempotency-Key': crypto.randomUUID(), // prevent duplicate submissions
-      },
-    }
+    options
   )
   return res.data
 }
 
 export { createCampaign }
 ```
-
-> Use `crypto.randomUUID()` as an `Idempotency-Key` header on POST/PUT requests that must not be submitted twice (e.g., payment or creation endpoints).
 
 ### Authenticated Requests
 
@@ -274,9 +266,11 @@ The token is available from:
 | `GET` | `/campaigns` | List all campaigns (filterable, paginated) | No |
 | `GET` | `/campaigns/{address}` | Get campaign by contract address | No |
 | `GET` | `/fundraiser/campaigns` | List authenticated user's campaigns | Yes |
-| `POST` | `/fundraiser/campaigns` | Create a new campaign | Yes |
-| `POST` | `/uploads/campaign-image/presign` | Get pre-signed URL for campaign image upload | Yes |
+| `POST` | `/api/fundraiser/campaigns` | Save a new campaign as `pending`, before it is registered on the contract | Yes (fundraiser) |
+| `POST` | `/api/uploads/campaign-image/presign` | Get pre-signed URL for campaign image upload | Yes (fundraiser) |
 
+> Paths that start with `/api/` are route handlers in this app. The others still point to the mocked backend.
+>
 > More endpoints will be added as features are built (donations, withdrawal, profile, etc.).
 
 ---
