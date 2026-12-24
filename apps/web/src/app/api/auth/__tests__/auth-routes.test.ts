@@ -12,6 +12,10 @@ type StoredCookie = {
 
 const cookieJar = new Map<string, StoredCookie>()
 
+mock.module("@/lib/storage/config", () => ({
+  getStorageConfig: () => null,
+  getStoragePublicUrl: () => "https://images.example.com",
+}))
 mock.module("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => {
@@ -131,7 +135,7 @@ describe("/api/auth/* route handlers", () => {
     await db.insert(supporters).values({
       id: insertedUser.id,
       name: "Supporter Alice",
-      imageObjectKey: "https://picsum.photos/seed/alice/200",
+      imageObjectKey: "profiles/alice.png",
     })
 
     const registeredMeRes = await getMe()
@@ -142,7 +146,7 @@ describe("/api/auth/* route handlers", () => {
       chainId: 84532,
       name: "Supporter Alice",
       role: "supporter",
-      imageUrl: "https://picsum.photos/seed/alice/200",
+      imageUrl: "https://images.example.com/profiles/alice.png",
       isNotRegistered: false,
     })
 
