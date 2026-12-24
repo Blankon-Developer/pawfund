@@ -10,6 +10,7 @@ import type {
 import { AuthError } from "@/lib/auth"
 import { getPublicObjectUrl } from "@/lib/storage"
 import { and, eq, isNull } from "drizzle-orm"
+import { emailTaken, getViolatedUniqueIndex } from "./errors"
 import type { RegisterFundraiserInput, RegisterSupporterInput } from "./schema"
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
@@ -20,29 +21,6 @@ const walletTaken = () =>
     409,
     "WALLET_ALREADY_REGISTERED"
   )
-
-const emailTaken = () =>
-  new AuthError(
-    "This email is already registered.",
-    409,
-    "EMAIL_ALREADY_REGISTERED"
-  )
-
-/** Name of the unique index a failed query violated, if that is why it failed. */
-function getViolatedUniqueIndex(error: unknown): string | null {
-  const cause = error instanceof Error ? error.cause : undefined
-  if (
-    typeof cause === "object" &&
-    cause !== null &&
-    "code" in cause &&
-    cause.code === "23505" &&
-    "constraint_name" in cause &&
-    typeof cause.constraint_name === "string"
-  ) {
-    return cause.constraint_name
-  }
-  return null
-}
 
 /** Saves the user and its role profile together, or neither. */
 async function createUser(
