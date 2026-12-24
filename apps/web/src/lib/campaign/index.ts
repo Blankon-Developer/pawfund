@@ -1,3 +1,4 @@
+export { activateCampaign } from "./activate-campaign"
 export { createPendingCampaign } from "./create-campaign"
 export { getPublicCampaignDetail } from "./get-campaign-detail"
 export { getCampaignImagePrefix } from "./image"
