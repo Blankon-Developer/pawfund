@@ -22,7 +22,7 @@ async function getPresignImage(
   const res = await apiClient.post<{
     objectKey: string
     url: string
-  }>("/uploads/campaign-image/presign", params, options)
+  }>("/api/uploads/campaign-image/presign", params, options)
 
   return res.data
 }
@@ -68,18 +68,12 @@ async function createCampaign(
     FundraiserCampaignDetailData,
     CreateCampaignBody
   >(
-    "/fundraiser/campaigns",
+    "/api/fundraiser/campaigns",
     {
       ...body,
       imageObjectKey,
     },
-    {
-      ...options,
-      headers: {
-        ...options?.headers,
-        "Idempotency-Key": crypto.randomUUID(),
-      },
-    }
+    options
   )
 
   return res.data

@@ -1,5 +1,8 @@
 import "server-only"
 
+import { db } from "@/db"
+import { fundraisers, users } from "@/db/schema"
+import { and, eq, isNull } from "drizzle-orm"
 import { cache } from "react"
 import type { AuthMeData, Role } from "@/features/auth"
 import { findAuthProfileByWallet } from "./auth-profile"
@@ -31,4 +34,31 @@ export async function requireAuth(options?: {
   }
 
   return user
+}
+
+/** Like `requireAuth`, but returns the fundraiser's database id. */
+export async function requireFundraiser(): Promise<{ id: string }> {
+  const session = await getServerSession()
+  if (!session) {
+    throw new AuthError("Authentication required.", 401, "UNAUTHORIZED")
+  }
+
+  const [fundraiser] = await db
+    .select({ id: fundraisers.id })
+    .from(fundraisers)
+    .innerJoin(users, eq(users.id, fundraisers.id))
+    .where(
+      and(
+        eq(users.walletAddress, session.address),
+        eq(users.role, "fundraiser"),
+        isNull(users.deletedAt)
+      )
+    )
+    .limit(1)
+
+  if (!fundraiser) {
+    throw new AuthError("Insufficient permissions.", 403, "FORBIDDEN")
+  }
+
+  return fundraiser
 }

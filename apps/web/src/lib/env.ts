@@ -20,6 +20,12 @@ export const env = createEnv({
     AUTH_SESSION_SECRET: z.string().min(32),
     AUTH_CHAIN_ID: z.coerce.number().int().positive().default(84532),
     BASE_RPC_URL: z.url().optional(),
+    S3_ENDPOINT: z.url().optional(),
+    S3_REGION: z.string().min(1).default("auto"),
+    S3_BUCKET: z.string().min(1).optional(),
+    S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    S3_PUBLIC_URL: z.url().optional(),
   },
   client: {
     NEXT_PUBLIC_BASE_API_URL: z.url(),

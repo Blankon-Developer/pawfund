@@ -74,10 +74,10 @@ export function handleAuthRouteError(error: unknown) {
     })
   }
 
-  console.error("[auth] Unexpected route error:", error)
+  console.error("[api] Unexpected route error:", error)
   return jsonError({
     code: "INTERNAL_SERVER_ERROR",
-    message: "An unexpected authentication error occurred.",
+    message: "An unexpected error occurred.",
     status: 500,
   })
 }
