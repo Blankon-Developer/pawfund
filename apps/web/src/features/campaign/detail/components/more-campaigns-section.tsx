@@ -27,7 +27,6 @@ export function MoreCampaignsSection() {
             campaignImageUrl={`https://picsum.photos/seed/${idx + 1}/300/200`}
             fundraiserImageUrl={`https://picsum.photos/seed/${idx + 1}/50`}
             endAt={"2025-09-01T00:00:00.000Z"}
-            contractAddress={"0x0000000000000000000000000000000000000004"}
           />
         ))}
       </div>

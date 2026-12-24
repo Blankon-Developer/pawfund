@@ -264,7 +264,7 @@ The token is available from:
 | `POST` | `/auth/verify` | Verify signature, get JWT | No |
 | `GET` | `/auth/me` | Get current user data | Yes (Bearer) |
 | `GET` | `/campaigns` | List all campaigns (filterable, paginated) | No |
-| `GET` | `/campaigns/{address}` | Get campaign by contract address | No |
+| `GET` | `/api/campaigns/{id}` | Get an active, completed, or cancelled campaign by UUID (404 for `pending` and `failed`) | No |
 | `GET` | `/fundraiser/campaigns` | List authenticated user's campaigns | Yes |
 | `POST` | `/api/fundraiser/campaigns` | Save a new campaign as `pending`, before it is registered on the contract | Yes (fundraiser) |
 | `POST` | `/api/uploads/campaign-image/presign` | Get pre-signed URL for campaign image upload | Yes (fundraiser) |
@@ -457,12 +457,12 @@ export const useGetMyCampaigns = Object.assign(useGetMyCampaignsRoot, {
 
 ```tsx
 // Basic usage
-const { data, isLoading, isError } = useGetCampaignDetail({ address: '0x...' })
+const { data, isLoading, isError } = useGetCampaignDetail({ id: campaignId })
 
 // With conditional enabling
 const { data } = useGetCampaignDetail(
-  { address },
-  { enabled: !!address }
+  { id },
+  { enabled: !!id }
 )
 
 // Access paginated list + pagination metadata

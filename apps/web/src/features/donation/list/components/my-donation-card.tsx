@@ -32,7 +32,7 @@ function MyDonationCard({
       <div className="flex items-center justify-between gap-2 rounded-b-2xl bg-card p-4 ring ring-border">
         <div className="space-y-1">
           <H6 className="line-clamp-2 font-medium hover:underline">
-            <Link href={`/campaign/${campaign.contractAddress}`}>
+            <Link href={`/campaign/${campaign.id}`}>
               {campaign.title}
             </Link>
           </H6>

@@ -11,7 +11,6 @@ type FloatingDonationFieldProps = {
   donorCount: number
   endAt: string
   raisedAmount: number
-  contractAddress: string
   className?: string
   disabled?: boolean
 }

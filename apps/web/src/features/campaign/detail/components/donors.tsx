@@ -2,7 +2,7 @@ import { PawCircular } from "@/assets/icons/paw-circular"
 import { Button } from "@/shadcn-ui/button"
 import { maskAddress } from "@/utils/mask-address"
 
-export function Donors({}: { contractAddress: string }) {
+export function Donors() {
   return (
     <>
       <p className="font-semibold">Who Supported Us</p>

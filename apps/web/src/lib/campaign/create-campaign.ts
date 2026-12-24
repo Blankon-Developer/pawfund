@@ -4,12 +4,9 @@ import { db } from "@/db"
 import { campaigns } from "@/db/schema"
 import type { FundraiserCampaignDetailData } from "@/features/campaign"
 import { getPublicObjectUrl } from "@/lib/storage"
-import { formatUnits, parseUnits } from "viem"
+import { parseUnits } from "viem"
 import { USDC_DECIMALS, type CreateCampaignInput } from "./schema"
-
-function toUsdc(baseUnits: bigint) {
-  return Number(formatUnits(baseUnits, USDC_DECIMALS))
-}
+import { toUsdc } from "./usdc"
 
 function toFundraiserCampaignDetail(
   row: typeof campaigns.$inferSelect

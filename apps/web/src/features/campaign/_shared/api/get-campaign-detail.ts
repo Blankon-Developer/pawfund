@@ -2,7 +2,7 @@ import { apiClient, ApiClientRequestOptions } from "@/lib/api-client"
 import { CampaignDetailData } from "../types"
 
 type GetCampaignDetailParams = {
-  address: string
+  id: string
 }
 
 const getCampaignDetail = async (
@@ -10,7 +10,7 @@ const getCampaignDetail = async (
   options?: Omit<ApiClientRequestOptions, "method">
 ) => {
   const res = await apiClient.get<CampaignDetailData>(
-    `/campaigns/${params.address}`,
+    `/api/campaigns/${encodeURIComponent(params.id)}`,
     options
   )
   return res.data
