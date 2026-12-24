@@ -48,9 +48,27 @@ export const registerFundraiserSchema = (walletAddress: string) =>
     zipCode: requiredText("Zip code", 20),
   })
 
+/** An omitted image keeps the current one; `null` removes it. */
+const optionalImage = (walletAddress: string) => ({
+  imageObjectKey:
+    registerSupporterSchema(walletAddress).shape.imageObjectKey.nullable(),
+})
+
+export const updateSupporterSchema = (walletAddress: string) =>
+  registerSupporterSchema(walletAddress).extend(optionalImage(walletAddress))
+
+export const updateFundraiserSchema = (walletAddress: string) =>
+  registerFundraiserSchema(walletAddress).extend(optionalImage(walletAddress))
+
 export type RegisterSupporterInput = z.output<
   ReturnType<typeof registerSupporterSchema>
 >
 export type RegisterFundraiserInput = z.output<
   ReturnType<typeof registerFundraiserSchema>
+>
+export type UpdateSupporterInput = z.output<
+  ReturnType<typeof updateSupporterSchema>
+>
+export type UpdateFundraiserInput = z.output<
+  ReturnType<typeof updateFundraiserSchema>
 >
