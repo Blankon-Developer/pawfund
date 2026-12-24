@@ -268,6 +268,9 @@ The token is available from:
 | `GET` | `/fundraiser/campaigns` | List authenticated user's campaigns | Yes |
 | `POST` | `/api/fundraiser/campaigns` | Save a new campaign as `pending`, before it is registered on the contract | Yes (fundraiser) |
 | `POST` | `/api/uploads/campaign-image/presign` | Get pre-signed URL for campaign image upload | Yes (fundraiser) |
+| `POST` | `/api/register/supporter` | Register the signed-in wallet as a supporter | Yes |
+| `POST` | `/api/register/fundraiser` | Register the signed-in wallet as a fundraiser | Yes |
+| `POST` | `/api/uploads/profile-image/presign` | Get pre-signed URL for profile image upload | Yes |
 
 > Paths that start with `/api/` are route handlers in this app. The others still point to the mocked backend.
 >

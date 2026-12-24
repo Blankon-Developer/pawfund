@@ -2,6 +2,7 @@ import "server-only"
 
 import { db } from "@/db"
 import { fundraisers, supporters, users } from "@/db/schema"
+import { getPublicObjectUrl } from "@/lib/storage"
 import { and, eq, isNull } from "drizzle-orm"
 import { getAddress } from "viem"
 import type { AuthMeData } from "@/features/auth"
@@ -42,7 +43,7 @@ export async function findAuthProfileByWallet(
 
   const name =
     row.role === "fundraiser" ? row.fundraiserName : row.supporterName
-  const imageUrl =
+  const imageObjectKey =
     row.role === "fundraiser" ? row.fundraiserImage : row.supporterImage
 
   return {
@@ -50,7 +51,7 @@ export async function findAuthProfileByWallet(
     chainId,
     name: name ?? null,
     role: row.role,
-    imageUrl: imageUrl ?? null,
+    imageUrl: imageObjectKey ? getPublicObjectUrl(imageObjectKey) : null,
     isNotRegistered: false,
   }
 }
