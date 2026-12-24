@@ -5,3 +5,4 @@ export {
   userRoleEnum,
   users,
 } from "./auth"
+export { campaigns, campaignStatusEnum } from "./campaign"
