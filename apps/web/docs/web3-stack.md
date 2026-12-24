@@ -133,11 +133,23 @@ const { data, isLoading } = useErc20TokenBalance({
 All campaigns share **one** `Pawfund` contract (`NEXT_PUBLIC_PAWFUND_ADDRESS`). A campaign is identified by its UUID (`campaign.id`), encoded as `bytes16` for contract calls. A contract address never identifies a campaign.
 
 ```ts
+import { pawfundAbi, pawfundAddress, toContractCampaignId } from '@/lib/pawfund'
+
 // 'xxxxxxxx-xxxx-...' → '0xxxxxxxxxxxxx...' (bytes16)
-const campaignId = `0x${campaign.id.replaceAll('-', '')}` as const
+const campaignId = toContractCampaignId(campaign.id)
 ```
 
-All on-chain interactions (donations, withdrawals, refunds) call the shared contract and pass `campaignId`. In the examples below, `pawfundAddress` is that contract and `pawfundAbi` its ABI.
+All on-chain interactions (donations, withdrawals, refunds) call the shared contract and pass `campaignId`. The examples below use these imports. `pawfundAddress` is `undefined` when `NEXT_PUBLIC_PAWFUND_ADDRESS` is not set, so handle that before sending a transaction.
+
+### Updating the ABI
+
+`src/lib/pawfund/abi.ts` is generated from `contracts/src/Pawfund.sol`. Never edit it by hand. After changing the contract, run this in `apps/web/` (it needs Foundry and the contract's Soldeer dependencies) and commit the result:
+
+```sh
+bun run abi:sync
+```
+
+CI runs `bun run abi:check` and fails when the file is out of date.
 
 ---
 

@@ -11,6 +11,8 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "test": "bun test --conditions=react-server",
+    "abi:sync": "bun scripts/sync-pawfund-abi.ts",
+    "abi:check": "bun scripts/sync-pawfund-abi.ts --check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",

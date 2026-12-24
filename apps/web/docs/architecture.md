@@ -121,6 +121,7 @@ src/lib/
 ├── api-client.ts           # Fetch wrapper (auto-base-URL, cookie injection, error handling)
 ├── auth/                   # Server only: sessions, SIWE, route guards, JSON responses
 ├── campaign/               # Server only: campaign validation and persistence
+├── pawfund/                # Pawfund contract: generated ABI, address, campaign id encoding
 ├── storage/                # Server only: presigned uploads and public URLs (S3-compatible)
 ├── user/                   # Server only: registration and profile images
 ├── env.ts                  # Type-safe env vars via @t3-oss/env-nextjs
