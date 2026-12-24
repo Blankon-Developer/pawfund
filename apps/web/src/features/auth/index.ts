@@ -1,5 +1,10 @@
 // types
-export type { Role, AuthMeData } from "./types"
+export type {
+  AuthMeData,
+  RegisterFundraiserResponse,
+  RegisterSupporterResponse,
+  Role,
+} from "./types"
 
 // api
 export { getAuthMe, getMessage, logout, verifySignature } from "./api"
