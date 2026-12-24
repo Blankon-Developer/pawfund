@@ -21,7 +21,6 @@ export type CampaignItemData = {
    * "2023-12-31T23:59:59Z"
    */
   createdAt: string
-  contractAddress: string
   status: CampaignStatus
 }
 
@@ -39,7 +38,6 @@ export type CampaignDetailData = {
   goalAmount: number
   raisedAmount: number
   donorCount: number
-  contractAddress: string
   endAt: string
   createdAt: string
   imageUrl: string | null

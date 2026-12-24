@@ -34,15 +34,14 @@ export function generateDonations(count: number): MyDonationData[] {
     const donatedOn = new Date(
       Date.now() - (index * 6 + 1) * 3600 * 1000
     ).toISOString()
-    const contractAddress = `0x${crypto.randomUUID().replace(/-/g, "").slice(0, 40)}`
     const txHash = `0x${crypto.randomUUID().replace(/-/g, "")}${crypto.randomUUID().replace(/-/g, "").slice(0, 32)}`
 
     return {
       amount: parseUnits(amount.toString(), 6).toString(),
       status,
       campaign: {
+        id: crypto.randomUUID(),
         title: `${title} #${index + 1}`,
-        contractAddress,
       },
       donatedOn,
       txHash,

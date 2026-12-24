@@ -80,7 +80,7 @@ async function CampaignList({ className }: { className?: string }) {
       )}
     >
       {campaigns?.slice(0, 8).map((campaign) => (
-        <Link key={campaign.id} href={`/campaign/${campaign.contractAddress}`}>
+        <Link key={campaign.id} href={`/campaign/${campaign.id}`}>
           <CampaignCard
             title={campaign.title}
             shortDescription={campaign.shortDescription}
@@ -90,7 +90,6 @@ async function CampaignList({ className }: { className?: string }) {
             campaignImageUrl={campaign.campaignImageUrl}
             fundraiserImageUrl={campaign.fundraiserImageUrl}
             endAt={campaign.endAt}
-            contractAddress={campaign.contractAddress}
           />
         </Link>
       ))}

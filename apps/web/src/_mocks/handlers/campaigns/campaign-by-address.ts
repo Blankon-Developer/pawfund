@@ -29,7 +29,6 @@ export const getCampaignByAddress = http.get<{ address: string }>(
           createdAt: new Date(
             Date.now() - 7 * 24 * 60 * 60 * 1000
           ).toISOString(),
-          contractAddress: address,
           status: "active",
           country: "Indonesia",
           zipCode: "12345",

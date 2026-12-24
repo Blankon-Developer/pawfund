@@ -136,7 +136,7 @@ function CampaignListPage() {
         {data?.campaigns?.map((campaign) => (
           <Link
             key={campaign.id}
-            href={`/campaign/${campaign.contractAddress}`}
+            href={`/campaign/${campaign.id}`}
           >
             <CampaignCard {...campaign} />
           </Link>

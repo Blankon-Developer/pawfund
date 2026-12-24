@@ -26,7 +26,6 @@ export function generateCampaigns(count: number): CampaignItemData[] {
       createdAt: new Date(
         Date.now() - (index + 1) * 24 * 60 * 60 * 1000
       ).toISOString(),
-      contractAddress: `0x${crypto.randomUUID().replace(/-/g, "").slice(0, 40)}`,
       status,
     }
   })

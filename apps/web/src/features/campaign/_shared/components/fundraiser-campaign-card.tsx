@@ -33,6 +33,7 @@ const badgeVariantMap: Record<
 }
 
 function FundraiserCampaignCard({
+  id,
   title,
   imageUrl,
   status,
@@ -58,7 +59,11 @@ function FundraiserCampaignCard({
             Withdraw
             <BanknoteArrowDownIcon />
           </Button>
-          <ElipsisPopover status={status} contractAddress={contractAddress} />
+          <ElipsisPopover
+            id={id}
+            status={status}
+            contractAddress={contractAddress}
+          />
         </div>
       </div>
 
@@ -117,7 +122,11 @@ function FundraiserCampaignCard({
             Withdraw
             <BanknoteArrowDownIcon />
           </Button>
-          <ElipsisPopover status={status} contractAddress={contractAddress} />
+          <ElipsisPopover
+            id={id}
+            status={status}
+            contractAddress={contractAddress}
+          />
         </div>
       </div>
     </div>
@@ -125,6 +134,7 @@ function FundraiserCampaignCard({
 }
 
 function ElipsisPopover(props: {
+  id: string
   contractAddress?: string
   status?: FundariserCampaignItemData["status"]
 }) {
@@ -144,7 +154,7 @@ function ElipsisPopover(props: {
               variant={"ghost"}
               className="w-full justify-between rounded-xl px-2"
             >
-              <Link href={`/campaign/${props.contractAddress}`} target="_blank">
+              <Link href={`/campaign/${props.id}`} target="_blank">
                 Live Preview
                 <GlobeIcon className="size-3.5" />
               </Link>

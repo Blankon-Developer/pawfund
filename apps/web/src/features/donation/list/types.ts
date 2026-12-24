@@ -4,8 +4,8 @@ export type MyDonationData = {
   amount: number | string
   status: MyDonationStatus
   campaign: {
+    id: string
     title: string
-    contractAddress: string
   }
   donatedOn: string
   txHash: string
