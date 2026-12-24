@@ -32,7 +32,7 @@ export type CampaignDetailData = {
   story: string
   fundraiser: {
     name: string
-    imageUrl: string
+    imageUrl: string | null
     address: string
     id: string
   }
@@ -42,7 +42,7 @@ export type CampaignDetailData = {
   contractAddress: string
   endAt: string
   createdAt: string
-  imageUrl: string
+  imageUrl: string | null
   country: string
   zipCode: string
   status: CampaignStatus

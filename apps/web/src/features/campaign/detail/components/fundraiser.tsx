@@ -2,7 +2,7 @@ import { PawCircular } from "@/assets/icons/paw-circular"
 import Image from "next/image"
 
 type FundraiserProps = {
-  imageUrl?: string
+  imageUrl?: string | null
   name: string
   address: string
 }
