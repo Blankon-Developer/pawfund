@@ -13,7 +13,7 @@ async function supporter(
   const res = await apiClient.post<
     RegisterSupporterResponse,
     RegisterSupporterParams
-  >("/register/supporter", params, options)
+  >("/api/register/supporter", params, options)
 
   return res.data
 }
@@ -25,7 +25,7 @@ async function fundraiser(
   const res = await apiClient.post<
     RegisterFundraiserResponse,
     RegisterFundraiserParams
-  >("/register/fundraiser", params, options)
+  >("/api/register/fundraiser", params, options)
 
   return res.data
 }
@@ -40,7 +40,7 @@ async function getPresignImage(
   const res = await apiClient.post<{
     objectKey: string
     url: string
-  }>("/uploads/profile-image/presign", params, options)
+  }>("/api/uploads/profile-image/presign", params, options)
 
   return res.data
 }
