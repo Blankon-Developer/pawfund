@@ -1,9 +1,9 @@
 "use client"
 
 import type { DonationStep } from "@/features/donation/_shared/api"
+import { useWalletModal } from "@/hooks/wallet-modal"
 import { useHookForm } from "@/lib/hook-form"
 import { toUsdcBaseUnits } from "@/utils/usdc-amount"
-import { useAppKit } from "@reown/appkit/react"
 import { useAccount } from "wagmi"
 import { donationFormSchema, type DonationFormValues } from "../schema"
 import { useSendDonation } from "./use-send-donation"
@@ -30,7 +30,7 @@ function useDonationForm({
   disabled,
   onSubmit,
 }: UseDonationFormOptions) {
-  const { open } = useAppKit()
+  const { open } = useWalletModal()
   const { isConnected } = useAccount()
 
   const isDisabled = disabled || !campaignId

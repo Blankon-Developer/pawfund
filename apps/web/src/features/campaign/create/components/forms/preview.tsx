@@ -94,7 +94,7 @@ function CampaignPreviewForm({ className }: { className?: string }) {
 
   return (
     <>
-      {/* Not modal while signing: a focus trap would block AppKit's own wallet dialogs. */}
+      {/* Not modal while signing: a focus trap would block dialogs that wallets add to the page. */}
       <Dialog open={createPending} modal={step !== "signing"}>
         <DialogContent
           showCloseButton={false}

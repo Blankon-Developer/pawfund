@@ -12,12 +12,12 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 **Pawfund** is a Web3-based crowdfunding/donation platform focused on animal welfare. Users can create donation campaigns and contribute USDC to active campaigns via smart contracts on the Base blockchain.
 
-This repository is the **Next.js 16 frontend** (App Router). It communicates with a backend REST API and interacts with EVM smart contracts using Wagmi + Viem + Reown AppKit.
+This repository is the **Next.js 16 frontend** (App Router). It communicates with a backend REST API and interacts with EVM smart contracts using Wagmi + Viem + RainbowKit.
 
 **MVP constraints:**
 - Blockchain: Base Sepolia (testnet) / Base (mainnet — future)
 - Donation token: USDC only (ERC-20)
-- Wallets: Any EVM wallet (MetaMask, Coinbase Wallet, WalletConnect, Smart Wallet, etc.)
+- Wallets: Browser wallets, the MetaMask app and Base Account. No WalletConnect, because it needs a project ID
 
 ---
 

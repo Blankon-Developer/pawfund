@@ -51,7 +51,7 @@ useJWTStore.getState().clearToken()
 **Lifecycle:**
 - Set: after successful `POST /auth/verify` (inside `siwxConfig.addSession`)
 - Refreshed: when `getSessions` validates the session via `GET /auth/me`
-- Cleared: when wallet disconnects (`ReownDisconnectHandler` detects `status === 'disconnected'`)
+- Cleared: when wallet disconnects (`signOut` in `src/lib/siwe-config.ts`)
 
 ---
 
@@ -102,7 +102,7 @@ useSiwxSessionsStore.getState().revokeSession(chainId, address)
 
 **File:** [`src/stores/siwe-session.store.ts`](../src/stores/siwe-session.store.ts)
 
-Parallel to `useSiwxSessionsStore` but for the SIWE (Sign-In with Ethereum) flow. The architecture supports both flows; the active one depends on which config is passed to `createAppKit`.
+Holds the address, chain and profile of the signed-in user (Sign-In with Ethereum). `useGetAuthMe` and the adapter in [`src/lib/siwe-config.ts`](../src/lib/siwe-config.ts) keep it up to date.
 
 ---
 
