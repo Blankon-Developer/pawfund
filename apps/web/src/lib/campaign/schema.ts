@@ -1,6 +1,7 @@
 import "server-only"
 
 import { USDC_DECIMALS } from "@/constants/tokens"
+import { paginationSchema } from "@/lib/pagination"
 import { isObjectKeyUnder } from "@/lib/storage"
 import { isAtLeast24HoursFromNow } from "@/utils/format-date"
 import { z } from "zod"
@@ -23,35 +24,46 @@ const requiredText = (label: string, max: number) =>
     .min(1, `${label} is required.`)
     .max(max, `${label} must be at most ${max} characters.`)
 
+const sortBy = z
+  .enum(
+    ["newest", "oldest", "close-to-goal", "most-donated"],
+    "Sort option is invalid."
+  )
+  .default("newest")
+
+export type CampaignSortBy = z.output<typeof sortBy>
+
 /** Query of the "My Campaigns" list. */
-export const listFundraiserCampaignsSchema = z.object({
-  sortBy: z
-    .enum(
-      ["newest", "oldest", "close-to-goal", "most-donated"],
-      "Sort option is invalid."
-    )
-    .default("newest"),
+export const listFundraiserCampaignsSchema = paginationSchema.extend({
+  sortBy,
   filter: z
     .enum(
       ["pending", "active", "completed", "cancelled", "failed"],
       "Status filter is invalid."
     )
     .optional(),
-  page: z.coerce
-    .number("Page must be a number.")
-    .int("Page must be a whole number.")
-    .min(1, "Page must be at least 1.")
-    .default(1),
-  pageSize: z.coerce
-    .number("Page size must be a number.")
-    .int("Page size must be a whole number.")
-    .min(1, "Page size must be at least 1.")
-    .max(100, "Page size must be at most 100.")
-    .default(12),
 })
 
 export type ListFundraiserCampaignsInput = z.output<
   typeof listFundraiserCampaignsSchema
+>
+
+/** Query of the public campaign list. */
+export const listPublicCampaignsSchema = paginationSchema.extend({
+  search: z
+    .string()
+    .trim()
+    .max(200, "Search must be at most 200 characters.")
+    .optional(),
+  sortBy,
+  // Never add `pending` or `failed`: their ids must stay private.
+  filter: z
+    .enum(["active", "completed", "cancelled"], "Status filter is invalid.")
+    .default("active"),
+})
+
+export type ListPublicCampaignsInput = z.output<
+  typeof listPublicCampaignsSchema
 >
 
 /** Text limits match the create campaign form. */

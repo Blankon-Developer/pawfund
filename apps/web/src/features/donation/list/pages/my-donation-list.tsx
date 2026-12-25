@@ -1,5 +1,6 @@
 "use client"
 
+import { CompoundedPagination } from "@/components/compounded-pagination"
 import { BackButton } from "@/components/back-button"
 import { MainContainer } from "@/components/main-container"
 import { H5, Text } from "@/components/typography"
@@ -9,13 +10,16 @@ import {
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
+  EmptyMedia,
   EmptyTitle,
 } from "@/shadcn-ui/empty"
 import { Skeleton } from "@/shadcn-ui/skeleton"
 import { cn } from "@/utils"
+import { ApiError } from "@/utils/api-error"
 import { formatRelativeDate } from "@/utils/format-date"
-import { ArrowRightIcon, RefreshCwIcon } from "lucide-react"
+import { ArrowRightIcon, CircleAlertIcon, RefreshCwIcon } from "lucide-react"
 import Link from "next/link"
+import { useState } from "react"
 import { formatUnits } from "viem"
 import { MyDonationCard } from "../components"
 import { useGetMyDonations } from "../hooks/use-my-donations"
@@ -24,17 +28,18 @@ type MyDonationListProps = {
   className?: string
 }
 function MyDonationListPage({ className }: MyDonationListProps) {
-  const { data, isLoading, refetch, isFetching } = useGetMyDonations({
-    params: {
-      pageSize: 100,
-    },
+  const [params, setParams] = useState({ page: 1, pageSize: 12 })
+  const { data, isLoading, error, refetch, isFetching } = useGetMyDonations({
+    params,
   })
-  const { donations } = data || {}
+  const { donations, pagination } = data || {}
 
   const handleRefetch = async () => {
     await refetch()
   }
-  const isDonationsEmpty = (!donations || donations.length === 0) && !isLoading
+  // Data from an earlier request stays visible when a refresh fails.
+  const showError = !!error && !data
+  const isDonationsEmpty = donations?.length === 0
 
   return (
     <MainContainer as="div" className="max-w-3xl">
@@ -62,20 +67,51 @@ function MyDonationListPage({ className }: MyDonationListProps) {
             Thank you for doing good, whatever you give is very useful for us,
           </Text>
         </div>
-        <div hidden={isDonationsEmpty} className={cn("grid gap-2", className)}>
+        <div
+          hidden={isDonationsEmpty || showError}
+          className={cn("grid gap-2", className)}
+        >
           {isLoading &&
             Array.from({ length: 6 }).map((_, idx) => (
               <Skeleton className="h-28 w-full" key={idx} />
             ))}
-          {donations?.map(({ amount, donatedOn, ...donation }, idx) => (
+          {donations?.map(({ id, amount, donatedOn, ...donation }) => (
             <MyDonationCard
-              key={idx}
+              key={id}
               amount={formatUnits(BigInt(amount), 6)}
               donatedOn={formatRelativeDate(donatedOn)}
               {...donation}
             />
           ))}
         </div>
+
+        {showError && (
+          <Empty className="border">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <CircleAlertIcon />
+              </EmptyMedia>
+              <EmptyTitle className="text-base">
+                Could not load your donations
+              </EmptyTitle>
+              <EmptyDescription className="text-sm">
+                {error instanceof ApiError
+                  ? error.message
+                  : "Please check your connection and try again."}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button
+                variant="outline"
+                size={"sm"}
+                disabled={isFetching}
+                onClick={handleRefetch}
+              >
+                Try Again
+              </Button>
+            </EmptyContent>
+          </Empty>
+        )}
 
         {isDonationsEmpty && (
           <Empty className="border">
@@ -96,6 +132,13 @@ function MyDonationListPage({ className }: MyDonationListProps) {
             </EmptyContent>
           </Empty>
         )}
+
+        <CompoundedPagination
+          className={cn((isDonationsEmpty || showError) && "hidden")}
+          isLoading={isLoading}
+          pagination={pagination}
+          onPageChange={(page, pageSize) => setParams({ page, pageSize })}
+        />
       </main>
     </MainContainer>
   )

@@ -15,7 +15,7 @@ const getCampaigns = async (
   params?: GetCampaignsParams,
   options?: Omit<ApiClientRequestOptions, "method" | "params">
 ) => {
-  const res = await apiClient.get<CampaignItemData[]>("/campaigns", {
+  const res = await apiClient.get<CampaignItemData[]>("/api/campaigns", {
     ...options,
     params,
   })

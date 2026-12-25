@@ -1,7 +1,18 @@
 import { PawCircular } from "@/assets/icons/paw-circular"
-import { CampaignCard } from "@/features/campaign/"
+import { CampaignCard, useGetCampaigns } from "@/features/campaign/"
+import Link from "next/link"
 
-export function MoreCampaignsSection() {
+const MAX_CAMPAIGNS = 4
+
+export function MoreCampaignsSection({ campaignId }: { campaignId: string }) {
+  // One extra, because the open campaign can be in the list.
+  const { data } = useGetCampaigns({ params: { pageSize: MAX_CAMPAIGNS + 1 } })
+  const campaigns = data?.campaigns
+    .filter((campaign) => campaign.id !== campaignId)
+    .slice(0, MAX_CAMPAIGNS)
+
+  if (!campaigns?.length) return null
+
   return (
     <>
       <div className="mt-6 flex items-center justify-center gap-6 dark:brightness-80">
@@ -16,18 +27,10 @@ export function MoreCampaignsSection() {
         care about.
       </h6>
       <div className="mt-2 mb-8 grid grid-cols-1 gap-0.5 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, idx) => (
-          <CampaignCard
-            key={idx}
-            title={"Free Vaccination Drive for Stray Animals Across the City"}
-            shortDescription="Unvaccinated strays are a risk to both animals and the public. Join us in providing free vaccinations to over 500 stray animals in our city this year."
-            goalAmount={2000}
-            raisedAmount={1950}
-            donorCount={188}
-            campaignImageUrl={`https://picsum.photos/seed/${idx + 1}/300/200`}
-            fundraiserImageUrl={`https://picsum.photos/seed/${idx + 1}/50`}
-            endAt={"2025-09-01T00:00:00.000Z"}
-          />
+        {campaigns.map((campaign) => (
+          <Link key={campaign.id} href={`/campaign/${campaign.id}`}>
+            <CampaignCard {...campaign} />
+          </Link>
         ))}
       </div>
     </>

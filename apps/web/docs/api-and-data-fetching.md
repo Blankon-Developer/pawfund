@@ -263,11 +263,12 @@ The token is available from:
 | `GET` | `/auth/message?address={addr}` | Get signing challenge | No |
 | `POST` | `/auth/verify` | Verify signature, get JWT | No |
 | `GET` | `/auth/me` | Get current user data | Yes (Bearer) |
-| `GET` | `/campaigns` | List all campaigns (filterable, paginated) | No |
+| `GET` | `/api/campaigns` | List campaigns that are on the contract. Query: `search` (title, short description, fundraiser name), `sortBy`, `filter` (`active` by default, `completed`, `cancelled`), `page`, `pageSize` (max 100) | No |
 | `GET` | `/api/campaigns/{id}` | Get an active, completed, or cancelled campaign by UUID (404 for `pending` and `failed`) | No |
+| `GET` | `/api/campaigns/{id}/donations` | List a campaign's donations, newest first. Query: `page`, `pageSize` (max 100). 404 for the same campaigns as above | No |
 | `GET` | `/api/fundraiser/campaigns` | List the signed-in fundraiser's campaigns in every status. Query: `sortBy`, `filter` (status), `page`, `pageSize` (max 100) | Yes (fundraiser) |
 | `POST` | `/api/fundraiser/campaigns` | Save a new campaign as `pending`, before it is registered on the contract | Yes (fundraiser) |
-| `POST` | `/api/webhooks/alchemy` | Receive Pawfund contract events; activates campaigns, records donations with the campaign totals, and marks campaigns as cancelled | Alchemy signature |
+| `POST` | `/api/webhooks/alchemy` | Receive Pawfund contract events; activates campaigns, records donations with the campaign totals, marks campaigns as cancelled, and records refunds | Alchemy signature |
 | `POST` | `/api/uploads/campaign-image/presign` | Get pre-signed URL for campaign image upload | Yes (fundraiser) |
 | `POST` | `/api/register/supporter` | Register the signed-in wallet as a supporter | Yes |
 | `POST` | `/api/register/fundraiser` | Register the signed-in wallet as a fundraiser | Yes |
@@ -275,11 +276,12 @@ The token is available from:
 | `PUT` | `/api/fundraiser/profile` | Replace the signed-in fundraiser's profile. Omit `imageObjectKey` to keep the image, send `null` to remove it | Yes (fundraiser) |
 | `GET` | `/api/supporter/profile` | Get the signed-in supporter's profile | Yes (supporter) |
 | `PUT` | `/api/supporter/profile` | Replace the signed-in supporter's profile. Omit `imageObjectKey` to keep the image, send `null` to remove it | Yes (supporter) |
+| `GET` | `/api/supporter/donations` | List the signed-in supporter's donations (`success`) and refunds (`refund`), newest first. `amount` is in USDC base units. Query: `page`, `pageSize` (max 100) | Yes (supporter) |
 | `POST` | `/api/uploads/profile-image/presign` | Get pre-signed URL for profile image upload | Yes |
 
-> Paths that start with `/api/` are route handlers in this app. The others still point to the mocked backend.
+> Paths that start with `/api/` are route handlers in this app. The others are from the old mocked backend and are no longer used.
 >
-> More endpoints will be added as features are built (donations, withdrawal, etc.).
+> More endpoints will be added as features are built (withdrawal, etc.).
 
 ---
 

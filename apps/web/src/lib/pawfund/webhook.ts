@@ -50,8 +50,24 @@ export type CampaignCancelledEvent = {
   fundraiser: Address
 }
 
+export type RefundClaimedEvent = {
+  type: "RefundClaimed"
+  /** Campaign UUID. */
+  campaignId: string
+  donor: Address
+  /** USDC base units. */
+  amount: bigint
+  txHash: Hex
+  logIndex: number
+  blockNumber: bigint
+  refundedAt: Date
+}
+
 export type PawfundEvent =
-  CampaignCreatedEvent | DonationReceivedEvent | CampaignCancelledEvent
+  | CampaignCreatedEvent
+  | DonationReceivedEvent
+  | CampaignCancelledEvent
+  | RefundClaimedEvent
 
 const hex = z.custom<Hex>((value) => isHex(value), "Must be a hex string.")
 
@@ -136,7 +152,12 @@ export function getPawfundEvents(
     .flatMap((log): PawfundEvent[] => {
       const [event] = parseEventLogs({
         abi: pawfundAbi,
-        eventName: ["CampaignCreated", "DonationReceived", "CampaignCancelled"],
+        eventName: [
+          "CampaignCreated",
+          "DonationReceived",
+          "CampaignCancelled",
+          "RefundClaimed",
+        ],
         // Only `topics` and `data` are read.
         logs: [log as unknown as Log],
       })
@@ -164,6 +185,19 @@ export function getPawfundEvents(
               logIndex: Number(log.index),
               blockNumber: block.number,
               donatedAt: new Date(Number(block.timestamp) * 1000),
+            },
+          ]
+        case "RefundClaimed":
+          return [
+            {
+              type: event.eventName,
+              campaignId,
+              donor: event.args.donor,
+              amount: event.args.amount,
+              txHash: log.transaction.hash,
+              logIndex: Number(log.index),
+              blockNumber: block.number,
+              refundedAt: new Date(Number(block.timestamp) * 1000),
             },
           ]
       }

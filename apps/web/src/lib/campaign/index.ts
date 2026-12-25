@@ -4,10 +4,15 @@ export { createPendingCampaign } from "./create-campaign"
 export { getPublicCampaignDetail } from "./get-campaign-detail"
 export { getCampaignImagePrefix } from "./image"
 export { listFundraiserCampaigns } from "./list-fundraiser-campaigns"
+export { listPublicCampaigns } from "./list-public-campaigns"
 export { recordDonation } from "./record-donation"
+export { recordRefund } from "./record-refund"
+export { toUsdc } from "./usdc"
 export {
   createCampaignSchema,
   listFundraiserCampaignsSchema,
+  listPublicCampaignsSchema,
   type CreateCampaignInput,
   type ListFundraiserCampaignsInput,
+  type ListPublicCampaignsInput,
 } from "./schema"

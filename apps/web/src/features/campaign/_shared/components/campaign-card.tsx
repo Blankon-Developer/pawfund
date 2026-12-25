@@ -1,7 +1,8 @@
-import { Goal, Heart } from "lucide-react"
+import { Goal, Heart, ImageOffIcon } from "lucide-react"
 import Image from "next/image"
 import numeral from "numeral"
 
+import { PawCircular } from "@/assets/icons/paw-circular"
 import { H6 } from "@/components/typography"
 import { Progress } from "@/shadcn-ui/progress"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shadcn-ui/tooltip"
@@ -69,20 +70,26 @@ function ImageSection({
   fundraiserImageUrl,
   endAt,
 }: {
-  campaignImageUrl: string
-  fundraiserImageUrl: string
+  campaignImageUrl: string | null
+  fundraiserImageUrl: string | null
   endAt: string
 }) {
   return (
     <div className="relative mx-auto aspect-16/10 w-full overflow-clip rounded-2xl bg-gray-200">
       {/* Campaign Image */}
-      <Image
-        src={campaignImageUrl}
-        alt="Card Image"
-        width={512}
-        height={512}
-        className="h-full w-full bg-card object-cover transition-all group-hover:scale-110"
-      />
+      {campaignImageUrl ? (
+        <Image
+          src={campaignImageUrl}
+          alt="Card Image"
+          width={512}
+          height={512}
+          className="h-full w-full bg-card object-cover transition-all group-hover:scale-110"
+        />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center bg-card text-muted-foreground">
+          <ImageOffIcon aria-label="No campaign image" />
+        </div>
+      )}
       {/* Image background clipping */}
       <>
         <div
@@ -106,13 +113,21 @@ function ImageSection({
         />
       </>
       {/* Fundraiser Image */}
-      <Image
-        src={fundraiserImageUrl}
-        width={44}
-        height={44}
-        alt="Fundraiser"
-        className="absolute bottom-1.5 left-1.5 size-8 rounded-full bg-secondary object-cover sm:bottom-0 sm:left-0 sm:size-11"
-      />
+      {fundraiserImageUrl ? (
+        <Image
+          src={fundraiserImageUrl}
+          width={44}
+          height={44}
+          alt="Fundraiser"
+          className="absolute bottom-1.5 left-1.5 size-8 rounded-full bg-secondary object-cover sm:bottom-0 sm:left-0 sm:size-11"
+        />
+      ) : (
+        <PawCircular
+          className="absolute bottom-1.5 left-1.5 size-8 [--paw-circ-bg:var(--color-gray-300)] sm:bottom-0 sm:left-0 sm:size-11 dark:[--paw-circ-bg:var(--color-neutral-700)]"
+          bgColor="var(--paw-circ-bg)"
+          fgColor="#FFFFFF"
+        />
+      )}
 
       {/* Time Remaining Badge */}
       <div className="absolute top-2 right-2 rounded-full bg-muted-foreground/30 px-2 py-1 text-xs font-medium text-background backdrop-blur-sm">

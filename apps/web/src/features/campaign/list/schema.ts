@@ -26,8 +26,8 @@ const campaignListSearchParams = z.object({
     ])
     .optional()
     .catch(undefined),
-  page: z.coerce.number().int().optional().catch(undefined),
-  pageSize: z.coerce.number().int().optional().catch(undefined),
+  page: z.coerce.number().int().min(1).optional().catch(undefined),
+  pageSize: z.coerce.number().int().min(1).max(100).optional().catch(undefined),
 })
 
 export const searchParamsSchema = {
