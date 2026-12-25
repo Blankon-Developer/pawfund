@@ -22,9 +22,10 @@ import {
 } from "lucide-react"
 import Image from "next/image"
 import numeral from "numeral"
-import type { WithdrawStep } from "../contract"
-import { useWithdrawFunds } from "../hooks"
+import type { CancelCampaignStep, WithdrawStep } from "../contract"
+import { useCancelCampaign, useWithdrawFunds } from "../hooks"
 import { FundariserCampaignItemData } from "../types"
+import { CancelCampaignDialog } from "./cancel-campaign-dialog"
 import { WithdrawDialog } from "./withdraw-dialog"
 import { ComponentProps, useState } from "react"
 import Link from "next/link"
@@ -46,6 +47,14 @@ const withdrawStepLabels: Record<WithdrawStep, string> = {
   confirming: "Confirming...",
 }
 
+const cancelStepLabels: Record<CancelCampaignStep, string> = {
+  preparing: "Preparing...",
+  approving: "Approve USDC in wallet...",
+  "confirming-approval": "Confirming approval...",
+  cancelling: "Confirm in wallet...",
+  confirming: "Cancelling...",
+}
+
 function FundraiserCampaignCard({
   id,
   title,
@@ -59,33 +68,50 @@ function FundraiserCampaignCard({
   createdAt,
 }: FundariserCampaignItemData) {
   const [withdrawOpen, setWithdrawOpen] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
   const withdraw = useWithdrawFunds()
+  const cancel = useCancelCampaign({ isCancelled: status === "cancelled" })
 
-  // The contract does not know pending campaigns, and it keeps the funds of
-  // cancelled ones for refunds.
-  const canWithdraw = status === "active" || status === "completed"
+  // The contract keeps the funds of cancelled campaigns for refunds, and does
+  // not know pending and failed ones.
+  const isOpen = status === "active" || status === "completed"
+  const isRegistered = isOpen || status === "cancelled"
 
-  const isRegistered = canWithdraw || status === "cancelled"
+  const progressLabel = withdraw.isPending
+    ? withdrawStepLabels[withdraw.step ?? "preparing"]
+    : cancel.isPending
+      ? cancelStepLabels[cancel.step ?? "preparing"]
+      : cancel.isWaiting
+        ? "Cancelling..."
+        : null
 
-  const withdrawButton = isRegistered && (
-    <Button
-      className="grow"
-      variant={"outline"}
-      disabled={withdraw.isPending}
-      onClick={() => setWithdrawOpen(true)}
-    >
-      {withdraw.isPending ? (
-        <>
-          <Spinner />
-          {withdrawStepLabels[withdraw.step ?? "preparing"]}
-        </>
-      ) : (
-        <>
-          {canWithdraw ? "Withdraw" : "Withdrawals"}
-          <BanknoteArrowDownIcon />
-        </>
-      )}
-    </Button>
+  const actions = isRegistered && (
+    <>
+      <Button
+        className="grow"
+        variant={"outline"}
+        disabled={!!progressLabel}
+        onClick={() => setWithdrawOpen(true)}
+      >
+        {progressLabel ? (
+          <>
+            <Spinner />
+            {progressLabel}
+          </>
+        ) : (
+          <>
+            {isOpen ? "Withdraw" : "Withdrawals"}
+            <BanknoteArrowDownIcon />
+          </>
+        )}
+      </Button>
+      <ElipsisPopover
+        id={id}
+        status={status}
+        onCancel={isOpen ? () => setCancelOpen(true) : undefined}
+        cancelDisabled={!!progressLabel}
+      />
+    </>
   )
 
   return (
@@ -104,10 +130,7 @@ function FundraiserCampaignCard({
             <ImageOffIcon aria-label="No campaign image" />
           </div>
         )}
-        <div className="hidden gap-1 sm:flex">
-          {withdrawButton}
-          <ElipsisPopover id={id} status={status} />
-        </div>
+        <div className="hidden gap-1 sm:flex">{actions}</div>
       </div>
 
       <div className="grow space-y-2">
@@ -160,22 +183,26 @@ function FundraiserCampaignCard({
           <Text variant={"caption-sm"}>Created at {formatDate(createdAt)}</Text>
         </div>
 
-        <div className="flex gap-1 sm:hidden">
-          {withdrawButton}
-          <ElipsisPopover id={id} status={status} />
-        </div>
+        <div className="flex gap-1 sm:hidden">{actions}</div>
       </div>
 
-      {isRegistered && (
-        <WithdrawDialog
-          campaignId={id}
-          title={title}
-          canWithdraw={canWithdraw}
-          open={withdrawOpen}
-          onOpenChange={setWithdrawOpen}
-          onWithdraw={(amount) => withdraw.mutate({ campaignId: id, amount })}
-        />
-      )}
+      <WithdrawDialog
+        campaignId={id}
+        title={title}
+        canWithdraw={isOpen}
+        open={withdrawOpen}
+        onOpenChange={setWithdrawOpen}
+        onWithdraw={(amount) => withdraw.mutate({ campaignId: id, amount })}
+      />
+      <CancelCampaignDialog
+        campaignId={id}
+        title={title}
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        onConfirm={(returnAmount) =>
+          cancel.mutate({ campaignId: id, returnAmount })
+        }
+      />
     </div>
   )
 }
@@ -183,17 +210,16 @@ function FundraiserCampaignCard({
 function ElipsisPopover(props: {
   id: string
   status: FundariserCampaignItemData["status"]
+  /** Omitted when the campaign cannot be cancelled. */
+  onCancel?: () => void
+  cancelDisabled?: boolean
 }) {
-  // One contract holds every campaign; it does not know these two yet.
-  const contractAddress =
-    props.status === "pending" || props.status === "failed"
-      ? undefined
-      : pawfundAddress
+  const [open, setOpen] = useState(false)
 
   return (
-    <Popover modal>
+    <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant={"outline"} size={"icon"}>
+        <Button variant={"outline"} size={"icon"} aria-label="More actions">
           <EllipsisVerticalIcon />
         </Button>
       </PopoverTrigger>
@@ -211,33 +237,42 @@ function ElipsisPopover(props: {
               </Link>
             </Button>
           )}
-          {contractAddress && (
+          {pawfundAddress && (
             <Button
               asChild
               variant={"ghost"}
               className="w-full justify-between rounded-xl px-2"
             >
               <Link
-                href={`https://sepolia.basescan.org/address/${contractAddress}`}
+                href={`https://sepolia.basescan.org/address/${pawfundAddress}`}
                 target="_blank"
               >
                 <span className="flex items-center gap-1">
                   Contract
                   <span className="text-xs text-muted-foreground">
-                    ({maskAddress(contractAddress, 5)})
+                    ({maskAddress(pawfundAddress, 5)})
                   </span>
                 </span>
                 <SquareArrowOutUpRightIcon className="size-3.5" />
               </Link>
             </Button>
           )}
-          <Separator className="mx-auto my-1 w-[calc(100%-1rem)]!" />
-          <Button
-            variant={"ghost"}
-            className="w-full justify-between rounded-xl px-2 text-destructive hover:bg-destructive/5 hover:text-destructive"
-          >
-            Cancel campaign
-          </Button>
+          {props.onCancel && (
+            <>
+              <Separator className="mx-auto my-1 w-[calc(100%-1rem)]!" />
+              <Button
+                variant={"ghost"}
+                className="w-full justify-between rounded-xl px-2 text-destructive hover:bg-destructive/5 hover:text-destructive"
+                disabled={props.cancelDisabled}
+                onClick={() => {
+                  setOpen(false)
+                  props.onCancel?.()
+                }}
+              >
+                Cancel campaign
+              </Button>
+            </>
+          )}
         </div>
       </PopoverContent>
     </Popover>

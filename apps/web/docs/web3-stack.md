@@ -263,6 +263,20 @@ The **Withdraw** button in My Campaigns opens a dialog with the campaign's `with
 - A fundraiser can withdraw while the campaign is active and after it ended, but not once it is cancelled.
 - The webhook saves each `Withdrawal` event in the `withdrawals` table. `GET /api/campaigns/{id}/withdrawals` makes them public.
 
+---
+
+## Cancel Campaign Flow
+
+**Cancel campaign** in the menu of a My Campaigns card calls `cancelCampaign(campaignId)`, for active and ended campaigns. The code is in [`src/features/campaign/_shared/contract/cancel-campaign.ts`](../src/features/campaign/_shared/contract/cancel-campaign.ts).
+
+- Cancelling is permanent and lets every donor claim a refund, so the fundraiser must type the campaign title.
+- The contract takes back everything that was withdrawn (`totalWithdrawn`). The dialog shows that amount, and the flow checks the balance and approves exactly that amount first.
+- The status changes when the webhook receives `CampaignCancelled`. Until then the card shows "Cancelling...".
+
+---
+
+## Sending Transactions
+
 Every flow that sends a transaction uses the helpers in [`src/lib/pawfund/transaction.ts`](../src/lib/pawfund/transaction.ts) and the `usePawfundTransaction` hook, which reports the result with a toast. Never show `TransactionUnconfirmedError` as a failure.
 
 ---
