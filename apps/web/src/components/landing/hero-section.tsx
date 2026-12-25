@@ -1,4 +1,5 @@
 import Image from "next/image"
+import Link from "next/link"
 
 import { ArrowDownShape } from "@/assets/shape/arrow-down"
 import { FlowerShape } from "@/assets/shape/flower"
@@ -55,10 +56,11 @@ function HeroSection({ className }: { className?: string }) {
           new hope!
         </p>
         <Button
+          asChild
           className="z-10 mb-32 bg-blue-600 px-7 py-6 text-lg font-medium hover:bg-blue-600/90 sm:mb-0 dark:bg-blue-700/90 dark:text-foreground dark:hover:bg-blue-700/80"
           size={"lg"}
         >
-          Donate Now
+          <Link href={"/campaigns"}>Donate Now</Link>
         </Button>
       </section>
       <ArrowDownShape className="absolute left-1/2 z-10 -mt-6 -translate-x-1/2 transform" />

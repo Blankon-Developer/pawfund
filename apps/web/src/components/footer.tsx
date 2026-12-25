@@ -5,6 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import HalfCircle from "@/assets/half-circle.svg"
+import { pawfundAddress } from "@/lib/pawfund"
 import { cn } from "@/utils/cn"
 import { ArrowTopRightShape } from "@/assets/shape/arrow-top-right"
 import { PawCircular } from "@/assets/icons/paw-circular"
@@ -73,7 +74,7 @@ export function Footer() {
           <div className="flex flex-col gap-3 sm:items-end">
             <nav className="flex flex-wrap items-center gap-4">
               <Link
-                href={"#testnet-resources"}
+                href={"https://faucet.circle.com"}
                 target="_blank"
                 className="relative flex items-center gap-1 font-bold text-primary-foreground hover:underline"
               >
@@ -83,13 +84,16 @@ export function Footer() {
                   Testnet
                 </span>
               </Link>
-              <Link
-                href={"#contract"}
-                className="flex items-center gap-1 font-bold text-primary-foreground hover:underline"
-              >
-                CONTRACT
-                <ArrowTopRightShape className="size-3 text-primary-foreground" />
-              </Link>
+              {pawfundAddress && (
+                <Link
+                  href={`https://sepolia.basescan.org/address/${pawfundAddress}`}
+                  target="_blank"
+                  className="flex items-center gap-1 font-bold text-primary-foreground hover:underline"
+                >
+                  CONTRACT
+                  <ArrowTopRightShape className="size-3 text-primary-foreground" />
+                </Link>
+              )}
               <Link
                 href={"https://github.com/noverdanRain/pawfund-web"}
                 target="_blank"
@@ -101,7 +105,7 @@ export function Footer() {
             </nav>
             <div className="flex items-center justify-between gap-2 sm:justify-start">
               <Link
-                href={"#privacy"}
+                href={"/privacy"}
                 className="text-sm font-medium text-primary-foreground underline hover:text-primary-foreground/80"
               >
                 Privacy Policy

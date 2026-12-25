@@ -1,4 +1,5 @@
 import Image from "next/image"
+import Link from "next/link"
 
 import { FlowerShape } from "@/assets/shape/flower"
 import { PawCircular } from "@/assets/icons/paw-circular"
@@ -105,10 +106,11 @@ function IntermezzoSection() {
       </div>
 
       <Button
+        asChild
         size={"lg"}
         className="mt-8 bg-foreground px-6 text-background hover:bg-foreground/90"
       >
-        Join Us & Be Their Hero
+        <Link href={"/campaigns"}>Join Us & Be Their Hero</Link>
       </Button>
     </section>
   )
