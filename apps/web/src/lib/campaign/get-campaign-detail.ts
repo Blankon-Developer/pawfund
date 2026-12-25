@@ -5,15 +5,8 @@ import { campaigns, fundraisers, users } from "@/db/schema"
 import type { CampaignDetailData } from "@/features/campaign"
 import { getPublicObjectUrl } from "@/lib/storage"
 import { and, eq, inArray } from "drizzle-orm"
+import { getCampaignStatus } from "./status"
 import { toUsdc } from "./usdc"
-
-function getPublicStatus(
-  status: "active" | "cancelled",
-  endAt: Date
-): CampaignDetailData["status"] {
-  if (status === "active" && endAt.getTime() <= Date.now()) return "completed"
-  return status
-}
 
 /**
  * Returns `null` for `pending` and `failed` campaigns as well as unknown ids:
@@ -67,7 +60,7 @@ export async function getPublicCampaignDetail(
     imageUrl: getPublicObjectUrl(campaign.imageObjectKey),
     country: campaign.country,
     zipCode: campaign.zipCode,
-    status: getPublicStatus(
+    status: getCampaignStatus(
       campaign.status as "active" | "cancelled",
       campaign.endAt
     ),

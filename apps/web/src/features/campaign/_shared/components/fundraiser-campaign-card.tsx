@@ -1,11 +1,12 @@
 import { Badge } from "@/components/reui/badge"
 import { H5, Text } from "@/components/typography"
+import { pawfundAddress } from "@/lib/pawfund"
 import { Button } from "@/shadcn-ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/shadcn-ui/popover"
 import { Progress } from "@/shadcn-ui/progress"
 import { Separator } from "@/shadcn-ui/separator"
 import { cn } from "@/utils"
-import { timeRemaining } from "@/utils/format-date"
+import { formatDate, timeRemaining } from "@/utils/format-date"
 import { maskAddress } from "@/utils/mask-address"
 import {
   BanknoteArrowDownIcon,
@@ -13,6 +14,7 @@ import {
   EllipsisVerticalIcon,
   GlobeIcon,
   HeartIcon,
+  ImageOffIcon,
   SquareArrowOutUpRightIcon,
 } from "lucide-react"
 import Image from "next/image"
@@ -42,28 +44,30 @@ function FundraiserCampaignCard({
   shortDescription,
   raisedAmount,
   goalAmount,
-  contractAddress,
+  createdAt,
 }: FundariserCampaignItemData) {
   return (
     <div className="flex flex-col gap-2 rounded-2xl sm:flex-row sm:gap-4">
       <div className="w-full min-w-2xs grow space-y-3 sm:max-w-sm md:shrink-0">
-        <Image
-          src={imageUrl}
-          height={180}
-          width={320}
-          alt={"Campaign image"}
-          className="aspect-video w-full rounded-xl bg-gray-100"
-        />
+        {imageUrl ? (
+          <Image
+            src={imageUrl}
+            height={180}
+            width={320}
+            alt={"Campaign image"}
+            className="aspect-video w-full rounded-xl bg-gray-100 object-cover"
+          />
+        ) : (
+          <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-gray-100 text-muted-foreground dark:bg-neutral-800">
+            <ImageOffIcon aria-label="No campaign image" />
+          </div>
+        )}
         <div className="hidden gap-1 sm:flex">
           <Button className="grow" variant={"outline"}>
             Withdraw
             <BanknoteArrowDownIcon />
           </Button>
-          <ElipsisPopover
-            id={id}
-            status={status}
-            contractAddress={contractAddress}
-          />
+          <ElipsisPopover id={id} status={status} />
         </div>
       </div>
 
@@ -114,7 +118,7 @@ function FundraiserCampaignCard({
         </div>
 
         <div>
-          <Text variant={"caption-sm"}>Created at 12 August 2026</Text>
+          <Text variant={"caption-sm"}>Created at {formatDate(createdAt)}</Text>
         </div>
 
         <div className="flex gap-1 sm:hidden">
@@ -122,11 +126,7 @@ function FundraiserCampaignCard({
             Withdraw
             <BanknoteArrowDownIcon />
           </Button>
-          <ElipsisPopover
-            id={id}
-            status={status}
-            contractAddress={contractAddress}
-          />
+          <ElipsisPopover id={id} status={status} />
         </div>
       </div>
     </div>
@@ -135,10 +135,14 @@ function FundraiserCampaignCard({
 
 function ElipsisPopover(props: {
   id: string
-  contractAddress?: string
-  status?: FundariserCampaignItemData["status"]
+  status: FundariserCampaignItemData["status"]
 }) {
-  console.log({ props })
+  // One contract holds every campaign; it does not know these two yet.
+  const contractAddress =
+    props.status === "pending" || props.status === "failed"
+      ? undefined
+      : pawfundAddress
+
   return (
     <Popover modal>
       <PopoverTrigger asChild>
@@ -160,20 +164,20 @@ function ElipsisPopover(props: {
               </Link>
             </Button>
           )}
-          {props.contractAddress && (
+          {contractAddress && (
             <Button
               asChild
               variant={"ghost"}
               className="w-full justify-between rounded-xl px-2"
             >
               <Link
-                href={`https://sepolia.basescan.org/address/${props.contractAddress}`}
+                href={`https://sepolia.basescan.org/address/${contractAddress}`}
                 target="_blank"
               >
                 <span className="flex items-center gap-1">
                   Contract
                   <span className="text-xs text-muted-foreground">
-                    ({maskAddress(props.contractAddress, 5)})
+                    ({maskAddress(contractAddress, 5)})
                   </span>
                 </span>
                 <SquareArrowOutUpRightIcon className="size-3.5" />

@@ -14,7 +14,7 @@ const getMyCampaigns = async (
   options?: Omit<ApiClientRequestOptions, "method" | "params">
 ) => {
   const res = await apiClient.get<FundariserCampaignItemData[]>(
-    "/fundraiser/campaigns",
+    "/api/fundraiser/campaigns",
     {
       ...options,
       params,

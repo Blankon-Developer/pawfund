@@ -11,6 +11,8 @@ const getQueryOptions = (params?: GetCampaignsParams) =>
       ? authedQueryKey(["get-my-campaigns"])
       : authedQueryKey(["get-my-campaigns", params]),
     queryFn: () => getMyCampaigns(params),
+    // A new campaign turns from pending to active in the background.
+    staleTime: 0,
   })
 
 type UseGetMyCampaignsOptions = {

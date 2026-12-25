@@ -4,9 +4,40 @@ import {
   jsonValidationError,
   requireFundraiser,
 } from "@/lib/auth"
-import { createCampaignSchema, createPendingCampaign } from "@/lib/campaign"
+import {
+  createCampaignSchema,
+  createPendingCampaign,
+  listFundraiserCampaigns,
+  listFundraiserCampaignsSchema,
+} from "@/lib/campaign"
 import type { NextRequest } from "next/server"
 import { z } from "zod"
+
+export async function GET(request: NextRequest) {
+  try {
+    const fundraiser = await requireFundraiser()
+
+    const query = listFundraiserCampaignsSchema.safeParse(
+      Object.fromEntries(request.nextUrl.searchParams)
+    )
+    if (!query.success) {
+      return jsonValidationError(z.flattenError(query.error).fieldErrors)
+    }
+
+    const { campaigns, pagination } = await listFundraiserCampaigns(
+      fundraiser.id,
+      query.data
+    )
+
+    return jsonSuccess(campaigns, {
+      code: "CAMPAIGNS_RETRIEVED",
+      message: "Campaigns retrieved successfully.",
+      pagination,
+    })
+  } catch (error) {
+    return handleAuthRouteError(error)
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {

@@ -2,6 +2,7 @@ import type {
   ApiErrorType,
   ApiSuccessType,
   ApiValidationErrorType,
+  Pagination,
 } from "@/types/api.types"
 import { NextResponse } from "next/server"
 import { AuthError } from "./errors"
@@ -12,13 +13,19 @@ const NO_STORE_HEADERS = {
 
 export function jsonSuccess<T>(
   data: T,
-  options: { code: string; message: string; status?: number }
+  options: {
+    code: string
+    message: string
+    status?: number
+    pagination?: Pagination
+  }
 ) {
   return NextResponse.json<ApiSuccessType<T>>(
     {
       code: options.code,
       message: options.message,
       data,
+      pagination: options.pagination,
     },
     {
       status: options.status ?? 200,
