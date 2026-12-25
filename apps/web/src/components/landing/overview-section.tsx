@@ -47,12 +47,11 @@ async function OverviewSection() {
 }
 
 async function CampaignList({ className }: { className?: string }) {
-  const data = await getCampaigns().catch(() => {
+  const data = await getCampaigns({ pageSize: 8 }).catch(() => {
     throw new Error("Failed to fetch campaigns")
   })
 
   const { campaigns } = data
-  console.log({campaigns})
 
   if (!campaigns || campaigns.length === 0) {
     return (
@@ -79,7 +78,7 @@ async function CampaignList({ className }: { className?: string }) {
         className
       )}
     >
-      {campaigns?.slice(0, 8).map((campaign) => (
+      {campaigns.map((campaign) => (
         <Link key={campaign.id} href={`/campaign/${campaign.id}`}>
           <CampaignCard
             title={campaign.title}
@@ -96,7 +95,5 @@ async function CampaignList({ className }: { className?: string }) {
     </div>
   )
 }
-
-
 
 export { OverviewSection }

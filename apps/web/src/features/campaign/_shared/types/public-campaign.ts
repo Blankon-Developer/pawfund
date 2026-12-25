@@ -7,8 +7,8 @@ export type CampaignItemData = {
   goalAmount: number
   raisedAmount: number
   donorCount: number
-  campaignImageUrl: string
-  fundraiserImageUrl: string
+  campaignImageUrl: string | null
+  fundraiserImageUrl: string | null
   /**
    * The date and time when the campaign ends, in ISO 8601 format.
    * Example:

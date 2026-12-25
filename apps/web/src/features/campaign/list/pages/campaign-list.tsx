@@ -12,7 +12,8 @@ import {
 } from "@/shadcn-ui/input-group"
 import { Skeleton } from "@/shadcn-ui/skeleton"
 import { cn } from "@/utils"
-import { SearchIcon, XIcon } from "lucide-react"
+import { ApiError } from "@/utils/api-error"
+import { CircleAlertIcon, SearchIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { useRef, useState } from "react"
 
@@ -22,6 +23,7 @@ import { CampaignsSort } from "../components/campaigns-sort"
 import { searchParamsSchema } from "../schema"
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -39,7 +41,13 @@ function CampaignListPage() {
   } = useSearchParameters(searchParamsSchema.campaignList)
   const { search, sortBy, page, pageSize } = searchParamsState
 
-  const { data, isLoading: campaignsLoading } = useGetCampaigns({
+  const {
+    data,
+    isLoading: campaignsLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useGetCampaigns({
     params: {
       search: search ? search.toLowerCase() : undefined,
       sortBy,
@@ -51,6 +59,8 @@ function CampaignListPage() {
   const { campaigns } = data || {}
 
   const isCampaignsEmpty = !campaigns || campaigns.length === 0
+  // Data from an earlier request stays visible when a refresh fails.
+  const showError = !!error && !data
 
   const [searchInput, setSearchInput] = useState<string>(search ?? "")
 
@@ -134,24 +144,45 @@ function CampaignListPage() {
           ))}
 
         {data?.campaigns?.map((campaign) => (
-          <Link
-            key={campaign.id}
-            href={`/campaign/${campaign.id}`}
-          >
+          <Link key={campaign.id} href={`/campaign/${campaign.id}`}>
             <CampaignCard {...campaign} />
           </Link>
         ))}
       </div>
 
-      {isCampaignsEmpty && !campaignsLoading && (
-        <Empty className="border border-dashed border-border mt-6 min-h-[calc(100svh-20rem)]">
+      {showError && (
+        <Empty className="mt-6 min-h-[calc(100svh-20rem)] border border-dashed border-border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <CircleAlertIcon />
+            </EmptyMedia>
+            <EmptyTitle>Could not load campaigns</EmptyTitle>
+            <EmptyDescription>
+              {error instanceof ApiError
+                ? error.message
+                : "Please check your connection and try again."}
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button
+              variant="outline"
+              size={"sm"}
+              disabled={isFetching}
+              onClick={() => refetch()}
+            >
+              Try Again
+            </Button>
+          </EmptyContent>
+        </Empty>
+      )}
+
+      {isCampaignsEmpty && !campaignsLoading && !showError && (
+        <Empty className="mt-6 min-h-[calc(100svh-20rem)] border border-dashed border-border">
           <EmptyHeader>
             <EmptyMedia>
               <StackedCardsIllustration />
             </EmptyMedia>
-            <EmptyTitle>
-              No campaigns found
-            </EmptyTitle>
+            <EmptyTitle>No campaigns found</EmptyTitle>
             <EmptyDescription>
               No campaigns found. Try adjusting your search or filter to find
             </EmptyDescription>

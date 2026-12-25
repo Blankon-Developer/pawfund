@@ -123,7 +123,7 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
         </div>
       </div>
 
-      <MoreCampaignsSection />
+      <MoreCampaignsSection campaignId={campaign.id} />
     </MainContainer>
   )
 }
