@@ -15,9 +15,10 @@ import { Spinner } from "@/shadcn-ui/spinner"
 import { cn } from "@/utils"
 import { timeRemaining } from "@/utils/format-date"
 import { isAmountInput } from "@/utils/usdc-amount"
-import { Calendar, Goal, HandHeart, Heart, Share } from "lucide-react"
+import { Calendar, Goal, HandHeart, Heart } from "lucide-react"
 import numeral from "numeral"
 import { Controller } from "react-hook-form"
+import { ShareButton } from "./share-button"
 
 type DonationFieldProps = {
   campaignId?: string
@@ -188,15 +189,12 @@ export function DonationField({
         {isPending ? <Spinner /> : <HandHeart />}
         {pendingLabel ?? "Donate"}
       </Button>
-      <Button
+      <ShareButton
+        campaignId={campaignId}
         variant={"secondary"}
         size={"lg"}
         className="mt-2 h-12 w-full bg-gray-300/60 dark:bg-secondary"
-        disabled={disabled}
-      >
-        <Share />
-        Share
-      </Button>
+      />
     </div>
   )
 }
