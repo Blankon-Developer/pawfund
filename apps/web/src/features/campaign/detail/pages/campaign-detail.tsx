@@ -94,7 +94,7 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
           <Separator />
           <CampaignStory story={campaign.story} />
           <Separator />
-          <Donors />
+          <Donors campaignId={campaign.id} />
           {/* <Separator /> */}
           {/* Floating donation field for mobile */}
           <FloatingDonationField

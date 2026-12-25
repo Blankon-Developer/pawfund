@@ -45,3 +45,13 @@ export type CampaignDetailData = {
   zipCode: string
   status: CampaignStatus
 }
+
+export type CampaignDonationData = {
+  id: string
+  donorAddress: string
+  /** USDC. */
+  amount: number
+  /** Time of the block, in ISO 8601 format. */
+  donatedOn: string
+  txHash: string
+}
