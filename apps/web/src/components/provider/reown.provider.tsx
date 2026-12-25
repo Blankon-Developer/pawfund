@@ -4,6 +4,7 @@ import { USDC_ADDRESS } from "@/constants/tokens"
 import { logout, useGetAuthMe } from "@/features/auth"
 import { env } from "@/lib/env"
 import { authedQueryKey } from "@/lib/react-query"
+import { createServerWagmiConfig } from "@/lib/server-wagmi-config"
 import { siweConfig } from "@/lib/siwe-config"
 import {
   networks,
@@ -16,7 +17,7 @@ import { baseSepolia } from "@reown/appkit/networks"
 import type { Metadata as ReownMetadata } from "@reown/appkit/react"
 import { createAppKit, useAppKitAccount } from "@reown/appkit/react"
 import { QueryClientContext } from "@tanstack/react-query"
-import { useContext, useEffect } from "react"
+import { useContext, useEffect, useState } from "react"
 import { cookieToInitialState, WagmiProvider } from "wagmi"
 
 // Set up metadata
@@ -58,10 +59,13 @@ function ReownProvider({
   children: React.ReactNode
   cookies: string | null
 }) {
-  const initialState = cookieToInitialState(wagmiConfig, cookies)
+  const [config] = useState(() =>
+    typeof window === "undefined" ? createServerWagmiConfig() : wagmiConfig
+  )
+  const initialState = cookieToInitialState(config, cookies)
 
   return (
-    <WagmiProvider config={wagmiConfig} initialState={initialState}>
+    <WagmiProvider config={config} initialState={initialState}>
       {children}
     </WagmiProvider>
   )
