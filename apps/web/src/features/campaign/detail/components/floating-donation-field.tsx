@@ -7,6 +7,7 @@ import { DonationDialogTrigger } from "./input-donation-dialog"
 import { cn } from "@/utils"
 
 type FloatingDonationFieldProps = {
+  campaignId?: string
   goalAmount: number
   donorCount: number
   endAt: string
@@ -16,6 +17,7 @@ type FloatingDonationFieldProps = {
 }
 
 export function FloatingDonationField({
+  campaignId,
   raisedAmount,
   donorCount,
   endAt,
@@ -91,7 +93,12 @@ export function FloatingDonationField({
           <Share />
           Share
         </Button>
-        <DonationDialogTrigger disabled={disabled} size={"lg"} className="grow">
+        <DonationDialogTrigger
+          campaignId={campaignId}
+          disabled={disabled}
+          size={"lg"}
+          className="grow"
+        >
           <HandHeart />
           Donate
         </DonationDialogTrigger>

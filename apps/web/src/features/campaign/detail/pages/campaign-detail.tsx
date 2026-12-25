@@ -23,6 +23,7 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
   // One contract holds every campaign, so this is not specific to this one.
   const contractAddress = env.NEXT_PUBLIC_PAWFUND_ADDRESS
   const isActive = campaign.status === "active"
+  const canDonate = isActive && Boolean(contractAddress)
 
   return (
     <MainContainer className="mt-6 px-1">
@@ -41,6 +42,15 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
           {campaign.status === "cancelled"
             ? "This campaign has been cancelled and no longer accepts donations."
             : "This campaign has ended and no longer accepts donations."}
+        </p>
+      )}
+
+      {isActive && !contractAddress && (
+        <p
+          role="status"
+          className="mt-3 rounded-2xl bg-card px-4 py-3 text-sm font-medium"
+        >
+          Donations are not available yet.
         </p>
       )}
 
@@ -88,11 +98,12 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
           {/* <Separator /> */}
           {/* Floating donation field for mobile */}
           <FloatingDonationField
+            campaignId={campaign.id}
             raisedAmount={campaign.raisedAmount}
             donorCount={campaign.donorCount}
             goalAmount={campaign.goalAmount}
             endAt={campaign.endAt}
-            disabled={!isActive}
+            disabled={!canDonate}
             className="lg:hidden"
           />
           <Button variant={"ghost"}>
@@ -102,11 +113,12 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
         {/*  */}
         <div className="hidden flex-[1.4] pt-8.5 lg:block">
           <DonationField
+            campaignId={campaign.id}
             raisedAmount={campaign.raisedAmount}
             donorCount={campaign.donorCount}
             goalAmount={campaign.goalAmount}
             endAt={campaign.endAt}
-            disabled={!isActive}
+            disabled={!canDonate}
           />
         </div>
       </div>

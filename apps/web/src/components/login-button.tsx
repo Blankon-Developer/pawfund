@@ -1,6 +1,7 @@
 "use client"
 
 import { USDCIcon } from "@/assets/icons/usdc"
+import { USDC_ADDRESS } from "@/constants/tokens"
 import { useErc20TokenBalance } from "@/hooks/erc20-token-balance"
 import { cn } from "@/utils"
 import { maskAddress } from "@/utils/mask-address"
@@ -17,7 +18,7 @@ export function LoginButton({ className }: { className?: string }) {
   const { data: balanceData, isLoading: isBalanceLoading } =
     useErc20TokenBalance({
       balanceOf: address as `0x${string}`,
-      tokenAddress: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+      tokenAddress: USDC_ADDRESS,
     })
 
   if (isConnected) {

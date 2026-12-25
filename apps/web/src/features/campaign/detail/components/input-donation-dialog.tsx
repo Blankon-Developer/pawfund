@@ -1,7 +1,7 @@
 "use client"
 
 import { USDCIcon } from "@/assets/icons/usdc"
-import { useHookForm } from "@/lib/hook-form"
+import { MIN_DONATION_USDC, useDonationForm } from "@/features/donation"
 import { Button } from "@/shadcn-ui/button"
 import {
   Dialog,
@@ -18,41 +18,32 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/shadcn-ui/input-group"
+import { Spinner } from "@/shadcn-ui/spinner"
 import { HandHeart } from "lucide-react"
 import React, { useState } from "react"
 import { Controller } from "react-hook-form"
-import { toast } from "sonner"
-import { z } from "zod"
 import { ButtonSelectAmount } from "./donation-field"
 
-type InputDonationDialogProps = {
-  triggerButton?: React.ReactNode
+type DonationDialogTriggerProps = React.ComponentProps<typeof Button> & {
+  campaignId?: string
 }
-const formSchema = z.object({
-  amount: z
-    .string()
-    .min(1, "Enter the donation amount you wish to give.")
-    .refine((v) => {
-      return parseFloat(v) > 0
-    }, "Donation cannot be 0"),
-})
 
-function DonationDialog(props: InputDonationDialogProps) {
+/** A donate button that asks for the amount, then shows the progress. */
+function DonationDialogTrigger({
+  campaignId,
+  disabled,
+  children = "Donate",
+  ...props
+}: DonationDialogTriggerProps) {
   const [open, setOpen] = useState(false)
 
-  const form = useHookForm({
-    schema: formSchema,
-    defaultValues: {
-      amount: "",
-    },
-  })
-
-  function handleSubmit(values: z.infer<typeof formSchema>) {
-    console.log(values)
-    toast.success("Succes Donate")
-    form.reset()
-    setOpen(false)
-  }
+  const { form, handleSubmit, isPending, isLocked, pendingLabel } =
+    useDonationForm({
+      campaignId,
+      disabled,
+      // The wallet window cannot be used while this modal dialog is open.
+      onSubmit: () => setOpen(false),
+    })
 
   const handleAmountChange = (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -68,20 +59,26 @@ function DonationDialog(props: InputDonationDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {props.triggerButton && (
-        <DialogTrigger asChild>{props.triggerButton}</DialogTrigger>
-      )}
+      <DialogTrigger asChild>
+        <Button {...props} disabled={isLocked}>
+          {isPending ? (
+            <>
+              <Spinner />
+              {pendingLabel}
+            </>
+          ) : (
+            children
+          )}
+        </Button>
+      </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Donation Amount</DialogTitle>
           <DialogDescription>
-            There is no minimum donation amount.
+            The minimum donation is {MIN_DONATION_USDC} USDC.
           </DialogDescription>
         </DialogHeader>
-        <form
-          id="donate-form-dialog"
-          onSubmit={form.handleSubmit(handleSubmit)}
-        >
+        <form id="donate-form-dialog" onSubmit={handleSubmit}>
           <Controller
             control={form.control}
             name="amount"
@@ -162,13 +159,4 @@ function DonationDialog(props: InputDonationDialogProps) {
   )
 }
 
-function DonationDialogTrigger({
-  children = "Donate",
-  ...props
-}: React.ComponentProps<typeof Button>) {
-  return (
-    <DonationDialog triggerButton={<Button {...props}>{children}</Button>} />
-  )
-}
-
-export { DonationDialog, DonationDialogTrigger }
+export { DonationDialogTrigger }
