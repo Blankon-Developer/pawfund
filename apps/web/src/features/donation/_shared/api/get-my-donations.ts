@@ -16,10 +16,13 @@ async function getMyDonations(
   params?: GetMyDonationParams,
   options?: Omit<ApiClientRequestOptions, "method" | "params">
 ): Promise<GetMyDonationReturn> {
-  const res = await apiClient.get<MyDonationData[]>("/supporter/donations", {
-    ...options,
-    params,
-  })
+  const res = await apiClient.get<MyDonationData[]>(
+    "/api/supporter/donations",
+    {
+      ...options,
+      params,
+    }
+  )
 
   return {
     donations: res.data,

@@ -8,6 +8,7 @@ import {
   activateCampaign,
   cancelCampaign,
   recordDonation,
+  recordRefund,
 } from "@/lib/campaign"
 import {
   alchemyWebhookSchema,
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    const processed = { activated: 0, donations: 0, cancelled: 0 }
+    const processed = { activated: 0, donations: 0, cancelled: 0, refunded: 0 }
     // One at a time, in the order they happened on the contract.
     for (const event of getPawfundEvents(
       payload.data,
@@ -76,6 +77,9 @@ export async function POST(request: NextRequest) {
           break
         case "CampaignCancelled":
           if (await cancelCampaign(event)) processed.cancelled += 1
+          break
+        case "RefundClaimed":
+          if (await recordRefund(event)) processed.refunded += 1
           break
       }
     }

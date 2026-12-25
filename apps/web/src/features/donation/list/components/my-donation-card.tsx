@@ -8,17 +8,13 @@ import {
   ArrowUpIcon,
   BanknoteArrowDownIcon,
   CheckCheckIcon,
-  ClockIcon,
   CopyIcon,
-  LucideIcon,
-  OctagonXIcon,
 } from "lucide-react"
 import Link from "next/link"
-import { useMemo } from "react"
 import { toast } from "sonner"
 import { MyDonationData, MyDonationStatus } from "../types"
 
-type MyDonationCardProps = MyDonationData
+type MyDonationCardProps = Omit<MyDonationData, "id">
 
 function MyDonationCard({
   amount,
@@ -32,9 +28,7 @@ function MyDonationCard({
       <div className="flex items-center justify-between gap-2 rounded-b-2xl bg-card p-4 ring ring-border">
         <div className="space-y-1">
           <H6 className="line-clamp-2 font-medium hover:underline">
-            <Link href={`/campaign/${campaign.id}`}>
-              {campaign.title}
-            </Link>
+            <Link href={`/campaign/${campaign.id}`}>{campaign.title}</Link>
           </H6>
           <Text variant={"caption-sm"}>{donatedOn}</Text>
         </div>
@@ -73,7 +67,7 @@ function Amount({
   amount,
   status,
 }: {
-  amount: number | string
+  amount: string
   status: MyDonationStatus
 }) {
   const Icon = status === "refund" ? ArrowDownIcon : ArrowUpIcon
@@ -83,8 +77,7 @@ function Amount({
       className={cn(
         "flex items-center gap-1.5 text-foreground",
         status === "refund" && "text-warning",
-        status === "success" && "text-success",
-        status === "failed" && "text-destructive!"
+        status === "success" && "text-success"
       )}
     >
       <Icon className="size-3.5" strokeWidth={2.5} />
@@ -99,45 +92,22 @@ function Amount({
 }
 
 function Status({ status }: { status: MyDonationStatus }) {
-  const Icon = useMemo<LucideIcon | null>(() => {
-    switch (status) {
-      case "success":
-        return CheckCheckIcon
-      case "failed":
-        return OctagonXIcon
-      case "pending":
-        return ClockIcon
-      case "refund":
-        return BanknoteArrowDownIcon
-    }
-  }, [status])
-  const label = useMemo<string>(() => {
-    switch (status) {
-      case "success":
-        return "Transaction successful"
-      case "failed":
-        return "Transaction failed"
-      case "pending":
-        return "Pending transaction..."
-      case "refund":
-        return "Refund for cancelled campaign"
-    }
-  }, [status])
+  const Icon = status === "refund" ? BanknoteArrowDownIcon : CheckCheckIcon
+  const label =
+    status === "refund"
+      ? "Refund for cancelled campaign"
+      : "Transaction successful"
 
   return (
     <div
       className={cn(
         "flex items-center gap-1 text-muted-foreground",
         status === "success" && "text-success",
-        status === "failed" && "text-destructive",
         status === "refund" && "text-warning"
       )}
     >
-      {Icon && <Icon className="size-3.5" />}
-      <Text
-        variant={"caption"}
-        className={cn("text-inherit!", status === "pending" && "shimmer")}
-      >
+      <Icon className="size-3.5" />
+      <Text variant={"caption"} className="text-inherit!">
         {label}
       </Text>
     </div>
