@@ -265,7 +265,7 @@ The token is available from:
 | `GET` | `/auth/me` | Get current user data | Yes (Bearer) |
 | `GET` | `/campaigns` | List all campaigns (filterable, paginated) | No |
 | `GET` | `/api/campaigns/{id}` | Get an active, completed, or cancelled campaign by UUID (404 for `pending` and `failed`) | No |
-| `GET` | `/fundraiser/campaigns` | List authenticated user's campaigns | Yes |
+| `GET` | `/api/fundraiser/campaigns` | List the signed-in fundraiser's campaigns in every status. Query: `sortBy`, `filter` (status), `page`, `pageSize` (max 100) | Yes (fundraiser) |
 | `POST` | `/api/fundraiser/campaigns` | Save a new campaign as `pending`, before it is registered on the contract | Yes (fundraiser) |
 | `POST` | `/api/webhooks/alchemy` | Receive Pawfund contract events; makes a `pending` campaign `active` after `CampaignCreated` | Alchemy signature |
 | `POST` | `/api/uploads/campaign-image/presign` | Get pre-signed URL for campaign image upload | Yes (fundraiser) |

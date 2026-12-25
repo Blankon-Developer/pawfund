@@ -15,7 +15,13 @@ import {
 } from "@/shadcn-ui/empty"
 import { Skeleton } from "@/shadcn-ui/skeleton"
 import { cn } from "@/utils"
-import { ArrowLeftIcon, FolderIcon, PlusIcon } from "lucide-react"
+import { ApiError } from "@/utils/api-error"
+import {
+  ArrowLeftIcon,
+  CircleAlertIcon,
+  FolderIcon,
+  PlusIcon,
+} from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
@@ -34,17 +40,21 @@ function MyCampaignListPage() {
   } = useSearchParameters(searchParamsSchema.myCampaignList)
   const { sortBy, page, pageSize } = searchParamsState
 
-  const { data, isLoading } = useGetMyCampaigns({
-    params: {
-      sortBy,
-      page,
-      pageSize,
-    },
-  })
+  const { data, isLoading, isError, error, isFetching, refetch } =
+    useGetMyCampaigns({
+      params: {
+        sortBy,
+        page,
+        pageSize,
+      },
+    })
 
   const { campaigns, pagination } = data ?? {}
 
-  const isCampaignsEmpty = !campaigns || campaigns.length === 0
+  const hasCampaigns = !!campaigns?.length
+  // Data from an earlier request stays visible when a refresh fails.
+  const showError = isError && !data
+  const showEmpty = !!data && !hasCampaigns
 
   return (
     <MainContainer as="div" className="relative min-h-svh">
@@ -61,7 +71,7 @@ function MyCampaignListPage() {
 
       <main className="h-[calc(100svh-4.5rem)] scroll-fade scrollbar-none space-y-4 overflow-y-auto pb-4">
         <div>
-          <Text className="font-medium">
+          <Text className={cn("font-medium", showError && "hidden")}>
             You have{" "}
             <span>
               {isLoading ? (
@@ -79,7 +89,7 @@ function MyCampaignListPage() {
         </div>
 
         <CampaignsSort
-          className={cn(isCampaignsEmpty && "hidden")}
+          className={cn(!hasCampaigns && "hidden")}
           sortBy={sortBy}
           onSortChange={(sortBy) => setSearchParams({ sortBy })}
           onRemove={() => removeSearchParams("sortBy")}
@@ -93,13 +103,41 @@ function MyCampaignListPage() {
           ))
         ) : (
           <div className="space-y-10 sm:space-y-6">
-            {campaigns?.map((campaign, idx) => (
-              <FundraiserCampaignCard key={idx} {...campaign} />
+            {campaigns?.map((campaign) => (
+              <FundraiserCampaignCard key={campaign.id} {...campaign} />
             ))}
           </div>
         )}
 
-        {isCampaignsEmpty && (
+        {showError && (
+          <Empty className="border">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <CircleAlertIcon />
+              </EmptyMedia>
+              <EmptyTitle className="text-base">
+                Could not load your campaigns
+              </EmptyTitle>
+              <EmptyDescription className="text-sm">
+                {error instanceof ApiError
+                  ? error.message
+                  : "Please check your connection and try again."}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button
+                variant="outline"
+                size={"sm"}
+                disabled={isFetching}
+                onClick={() => refetch()}
+              >
+                Try Again
+              </Button>
+            </EmptyContent>
+          </Empty>
+        )}
+
+        {showEmpty && (
           <Empty className="border">
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -123,8 +161,8 @@ function MyCampaignListPage() {
         )}
 
         <CompoundedPagination
-          className={cn(isCampaignsEmpty && "hidden")}
-          disabled={isCampaignsEmpty}
+          className={cn(!isLoading && !hasCampaigns && "hidden")}
+          disabled={!hasCampaigns}
           isLoading={isLoading}
           pagination={{
             current: data?.pagination?.current ?? 1,

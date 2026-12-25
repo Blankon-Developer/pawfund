@@ -1,4 +1,5 @@
-type FundraiserCampaignStatus = "pending" | "active" | "completed" | "cancelled" | "failed"
+type FundraiserCampaignStatus =
+  "pending" | "active" | "completed" | "cancelled" | "failed"
 
 type FundraiserCampaignDetailData = {
   id: string
@@ -24,10 +25,9 @@ type FundariserCampaignItemData = {
   goalAmount: number
   raisedAmount: number
   donorCount: number
-  imageUrl: string
+  imageUrl: string | null
   endAt: string
   createdAt: string
-  contractAddress: string
   status: FundraiserCampaignStatus
 }
 
