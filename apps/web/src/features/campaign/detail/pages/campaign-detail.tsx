@@ -19,6 +19,7 @@ import { Donors } from "../components/donors"
 import { FloatingDonationField } from "../components/floating-donation-field"
 import { Fundraiser } from "../components/fundraiser"
 import { MoreCampaignsSection } from "../components/more-campaigns-section"
+import { RefundNotice } from "../components/refund-notice"
 
 function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
   // One contract holds every campaign, so this is not specific to this one.
@@ -44,6 +45,10 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
             ? "This campaign has been cancelled and no longer accepts donations."
             : "This campaign has ended and no longer accepts donations."}
         </p>
+      )}
+
+      {campaign.status === "cancelled" && (
+        <RefundNotice campaignId={campaign.id} />
       )}
 
       {isActive && !contractAddress && (

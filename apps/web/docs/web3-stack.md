@@ -281,6 +281,7 @@ Donors of a cancelled campaign call `claimRefund(campaignId)`. The code is in [`
 
 - One claim returns everything the wallet gave to that campaign, so there is one button per campaign, not per donation.
 - My Donations lists the refunds from `GET /api/supporter/refunds`. The amount comes from the contract's `refundableAmount`, which already leaves out a claim whose webhook did not arrive yet.
+- The page of a cancelled campaign shows the same button to any connected wallet with a refund. Fundraisers and unregistered donors cannot open My Donations.
 
 ---
 
