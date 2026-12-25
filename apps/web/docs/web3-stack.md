@@ -215,7 +215,7 @@ sequenceDiagram
 - Send the `goalAmount` and `endAt` that the API returned, not the form values. The webhook only activates a campaign when the event's fundraiser, goal and end time equal the saved ones.
 - The connected wallet must be the signed-in wallet, because the contract makes the sender the fundraiser.
 - If registration fails, publishing again with the same values continues with the saved campaign. This is kept in memory only, so a page reload leaves the `pending` campaign unused.
-- The webhook needs `NEXT_PUBLIC_PAWFUND_ADDRESS` and `ALCHEMY_WEBHOOK_SIGNING_KEY`. Setup steps are in [`contracts/README.md`](../../../contracts/README.md#alchemy-custom-webhook). It only handles `CampaignCreated` and ignores every other event for now.
+- The webhook needs `NEXT_PUBLIC_PAWFUND_ADDRESS` and `ALCHEMY_WEBHOOK_SIGNING_KEY`. Setup steps are in [`contracts/README.md`](../../../contracts/README.md#alchemy-custom-webhook). It handles `CampaignCreated`, `DonationReceived` and `CampaignCancelled`, and ignores every other event.
 
 The contract calls live in `src/features/campaign/_shared/contract/`.
 
@@ -249,7 +249,8 @@ sequenceDiagram
 - **Approve** covers exactly the donated amount, and is skipped when the current allowance is enough.
 - **Donate** is simulated first. The minimum is 1 USDC (`MIN_DONATION`).
 - If the donation was sent but cannot be confirmed in time, it throws `DonationUnconfirmedError`. Never show that as a failure: the donor could donate twice.
-- Campaign totals come from the database, so they do not change until contract events are synced.
+- Campaign totals come from the database. The Alchemy webhook saves each `DonationReceived` event in the `donations` table and copies the event's `totalDonated` and `donorCount` to the campaign, so an open page shows the new totals only after a reload.
+- Alchemy can deliver an event twice or out of order. A donation is identified by its transaction hash and log index, and totals never go down. A donation that a chain reorganization removes is not removed from the database.
 
 ---
 
