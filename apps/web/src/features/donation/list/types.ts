@@ -15,3 +15,13 @@ export type MyDonationData = {
   donatedOn: string
   txHash: string
 }
+
+/** A cancelled campaign whose refund the donor did not claim yet. */
+export type AvailableRefundData = {
+  campaign: {
+    id: string
+    title: string
+  }
+  /** Everything the donor gave to the campaign, in USDC base units. */
+  amount: string
+}

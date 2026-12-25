@@ -278,6 +278,7 @@ The token is available from:
 | `GET` | `/api/supporter/profile` | Get the signed-in supporter's profile | Yes (supporter) |
 | `PUT` | `/api/supporter/profile` | Replace the signed-in supporter's profile. Omit `imageObjectKey` to keep the image, send `null` to remove it | Yes (supporter) |
 | `GET` | `/api/supporter/donations` | List the signed-in supporter's donations (`success`) and refunds (`refund`), newest first. `amount` is in USDC base units. Query: `page`, `pageSize` (max 100) | Yes (supporter) |
+| `GET` | `/api/supporter/refunds` | List the cancelled campaigns whose refund the signed-in supporter did not claim yet. `amount` is the sum of the donations in USDC base units | Yes (supporter) |
 | `POST` | `/api/uploads/profile-image/presign` | Get pre-signed URL for profile image upload | Yes |
 
 > Paths that start with `/api/` are route handlers in this app. The others are from the old mocked backend and are no longer used.
