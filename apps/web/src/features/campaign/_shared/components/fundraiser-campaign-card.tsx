@@ -1,3 +1,5 @@
+"use client"
+
 import { Badge } from "@/components/reui/badge"
 import { H5, Text } from "@/components/typography"
 import { pawfundAddress } from "@/lib/pawfund"
@@ -5,6 +7,7 @@ import { Button } from "@/shadcn-ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/shadcn-ui/popover"
 import { Progress } from "@/shadcn-ui/progress"
 import { Separator } from "@/shadcn-ui/separator"
+import { Spinner } from "@/shadcn-ui/spinner"
 import { cn } from "@/utils"
 import { formatDate, timeRemaining } from "@/utils/format-date"
 import { maskAddress } from "@/utils/mask-address"
@@ -19,8 +22,11 @@ import {
 } from "lucide-react"
 import Image from "next/image"
 import numeral from "numeral"
+import type { WithdrawStep } from "../contract"
+import { useWithdrawFunds } from "../hooks"
 import { FundariserCampaignItemData } from "../types"
-import { ComponentProps } from "react"
+import { WithdrawDialog } from "./withdraw-dialog"
+import { ComponentProps, useState } from "react"
 import Link from "next/link"
 
 const badgeVariantMap: Record<
@@ -32,6 +38,12 @@ const badgeVariantMap: Record<
   completed: "success-light",
   pending: "info-light",
   failed: "destructive-light",
+}
+
+const withdrawStepLabels: Record<WithdrawStep, string> = {
+  preparing: "Preparing...",
+  withdrawing: "Confirm in wallet...",
+  confirming: "Confirming...",
 }
 
 function FundraiserCampaignCard({
@@ -46,6 +58,34 @@ function FundraiserCampaignCard({
   goalAmount,
   createdAt,
 }: FundariserCampaignItemData) {
+  const [withdrawOpen, setWithdrawOpen] = useState(false)
+  const withdraw = useWithdrawFunds()
+
+  // The contract does not know pending campaigns, and it keeps the funds of
+  // cancelled ones for refunds.
+  const canWithdraw = status === "active" || status === "completed"
+
+  const withdrawButton = canWithdraw && (
+    <Button
+      className="grow"
+      variant={"outline"}
+      disabled={withdraw.isPending}
+      onClick={() => setWithdrawOpen(true)}
+    >
+      {withdraw.isPending ? (
+        <>
+          <Spinner />
+          {withdrawStepLabels[withdraw.step ?? "preparing"]}
+        </>
+      ) : (
+        <>
+          Withdraw
+          <BanknoteArrowDownIcon />
+        </>
+      )}
+    </Button>
+  )
+
   return (
     <div className="flex flex-col gap-2 rounded-2xl sm:flex-row sm:gap-4">
       <div className="w-full min-w-2xs grow space-y-3 sm:max-w-sm md:shrink-0">
@@ -63,10 +103,7 @@ function FundraiserCampaignCard({
           </div>
         )}
         <div className="hidden gap-1 sm:flex">
-          <Button className="grow" variant={"outline"}>
-            Withdraw
-            <BanknoteArrowDownIcon />
-          </Button>
+          {withdrawButton}
           <ElipsisPopover id={id} status={status} />
         </div>
       </div>
@@ -122,13 +159,20 @@ function FundraiserCampaignCard({
         </div>
 
         <div className="flex gap-1 sm:hidden">
-          <Button className="grow" variant={"outline"}>
-            Withdraw
-            <BanknoteArrowDownIcon />
-          </Button>
+          {withdrawButton}
           <ElipsisPopover id={id} status={status} />
         </div>
       </div>
+
+      {canWithdraw && (
+        <WithdrawDialog
+          campaignId={id}
+          title={title}
+          open={withdrawOpen}
+          onOpenChange={setWithdrawOpen}
+          onWithdraw={(amount) => withdraw.mutate({ campaignId: id, amount })}
+        />
+      )}
     </div>
   )
 }

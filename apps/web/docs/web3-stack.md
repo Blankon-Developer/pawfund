@@ -255,20 +255,15 @@ sequenceDiagram
 
 ---
 
-## Fund Withdrawal Flow (Planned — FUNDRAISER only)
+## Fund Withdrawal Flow
 
-Only the campaign creator (fundraiser) can call `withdraw(campaignId, amount)`. The smart contract enforces this.
+The **Withdraw** button in My Campaigns opens a dialog with the campaign's `withdrawableBalance`, read from the contract, and calls `withdraw(campaignId, amount)`. The code is in [`src/features/campaign/_shared/contract/withdraw-funds.ts`](../src/features/campaign/_shared/contract/withdraw-funds.ts).
 
-```ts
-writeContract({
-  address: pawfundAddress,
-  abi: pawfundAbi,
-  functionName: 'withdraw',
-  args: [campaignId, amount],
-})
-```
+- Only the wallet that created the campaign can withdraw. The flow checks this before any wallet prompt.
+- A fundraiser can withdraw while the campaign is active and after it ended, but not once it is cancelled.
+- The webhook saves each `Withdrawal` event in the `withdrawals` table. `GET /api/campaigns/{id}/withdrawals` makes them public.
 
-This transfers `amount` of the campaign's available USDC from the Pawfund contract to the fundraiser's wallet.
+Every flow that sends a transaction uses the helpers in [`src/lib/pawfund/transaction.ts`](../src/lib/pawfund/transaction.ts) and the `usePawfundTransaction` hook, which reports the result with a toast. Never show `TransactionUnconfirmedError` as a failure.
 
 ---
 
