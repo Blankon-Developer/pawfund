@@ -21,7 +21,8 @@ import { ArrowRightIcon, CircleAlertIcon, RefreshCwIcon } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 import { formatUnits } from "viem"
-import { MyDonationCard } from "../components"
+import { AvailableRefunds, MyDonationCard } from "../components"
+import { useGetAvailableRefunds } from "../hooks/use-available-refunds"
 import { useGetMyDonations } from "../hooks/use-my-donations"
 
 type MyDonationListProps = {
@@ -32,10 +33,11 @@ function MyDonationListPage({ className }: MyDonationListProps) {
   const { data, isLoading, error, refetch, isFetching } = useGetMyDonations({
     params,
   })
+  const { refetch: refetchRefunds } = useGetAvailableRefunds()
   const { donations, pagination } = data || {}
 
   const handleRefetch = async () => {
-    await refetch()
+    await Promise.all([refetch(), refetchRefunds()])
   }
   // Data from an earlier request stays visible when a refresh fails.
   const showError = !!error && !data
@@ -67,6 +69,7 @@ function MyDonationListPage({ className }: MyDonationListProps) {
             Thank you for doing good, whatever you give is very useful for us,
           </Text>
         </div>
+        <AvailableRefunds />
         <div
           hidden={isDonationsEmpty || showError}
           className={cn("grid gap-2", className)}

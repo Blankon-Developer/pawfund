@@ -4,12 +4,12 @@ import { BackButton } from "@/components/back-button"
 import { MainContainer } from "@/components/main-container"
 import { H3, Text } from "@/components/typography"
 import { env } from "@/lib/env"
-import { Button } from "@/shadcn-ui/button"
 import { Separator } from "@/shadcn-ui/separator"
 import { formatDate } from "@/utils/format-date"
 import { maskAddress } from "@/utils/mask-address"
-import { ArrowLeftIcon, FlagIcon, TelescopeIcon } from "lucide-react"
+import { ArrowLeftIcon, TelescopeIcon } from "lucide-react"
 import Link from "next/link"
+import { WithdrawalHistory } from "../../_shared/components"
 import { CampaignDetailData } from "../../_shared/types"
 import { CampaignImage } from "../components/campaign-image"
 import { CampaignStory } from "../components/campaign-story"
@@ -18,6 +18,8 @@ import { Donors } from "../components/donors"
 import { FloatingDonationField } from "../components/floating-donation-field"
 import { Fundraiser } from "../components/fundraiser"
 import { MoreCampaignsSection } from "../components/more-campaigns-section"
+import { RefundNotice } from "../components/refund-notice"
+import { ReportButton } from "../components/report-button"
 
 function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
   // One contract holds every campaign, so this is not specific to this one.
@@ -43,6 +45,10 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
             ? "This campaign has been cancelled and no longer accepts donations."
             : "This campaign has ended and no longer accepts donations."}
         </p>
+      )}
+
+      {campaign.status === "cancelled" && (
+        <RefundNotice campaignId={campaign.id} />
       )}
 
       {isActive && !contractAddress && (
@@ -95,6 +101,16 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
           <CampaignStory story={campaign.story} />
           <Separator />
           <Donors campaignId={campaign.id} />
+          <WithdrawalHistory
+            campaignId={campaign.id}
+            title={
+              <>
+                <Separator className="mb-4" />
+                <p className="font-semibold">Withdrawals</p>
+              </>
+            }
+            hideWhenEmpty
+          />
           {/* <Separator /> */}
           {/* Floating donation field for mobile */}
           <FloatingDonationField
@@ -106,9 +122,10 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
             disabled={!canDonate}
             className="lg:hidden"
           />
-          <Button variant={"ghost"}>
-            <FlagIcon /> Report This Campaign
-          </Button>
+          <ReportButton
+            campaignId={campaign.id}
+            fundraiserAddress={campaign.fundraiser.address}
+          />
         </div>
         {/*  */}
         <div className="hidden flex-[1.4] pt-8.5 lg:block">

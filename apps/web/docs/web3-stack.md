@@ -215,7 +215,7 @@ sequenceDiagram
 - Send the `goalAmount` and `endAt` that the API returned, not the form values. The webhook only activates a campaign when the event's fundraiser, goal and end time equal the saved ones.
 - The connected wallet must be the signed-in wallet, because the contract makes the sender the fundraiser.
 - If registration fails, publishing again with the same values continues with the saved campaign. This is kept in memory only, so a page reload leaves the `pending` campaign unused.
-- The webhook needs `NEXT_PUBLIC_PAWFUND_ADDRESS` and `ALCHEMY_WEBHOOK_SIGNING_KEY`. Setup steps are in [`contracts/README.md`](../../../contracts/README.md#alchemy-custom-webhook). It handles `CampaignCreated`, `DonationReceived`, `CampaignCancelled` and `RefundClaimed`, and ignores every other event.
+- The webhook needs `NEXT_PUBLIC_PAWFUND_ADDRESS` and `ALCHEMY_WEBHOOK_SIGNING_KEY`. Setup steps are in [`contracts/README.md`](../../../contracts/README.md#alchemy-custom-webhook). It handles `CampaignCreated`, `DonationReceived`, `CampaignCancelled`, `RefundClaimed` and `Withdrawal`, and ignores every other event.
 
 The contract calls live in `src/features/campaign/_shared/contract/`.
 
@@ -248,27 +248,46 @@ sequenceDiagram
 - **Before any wallet prompt**, the flow switches to Base Sepolia and checks that the contract is not paused, the campaign is registered and open, and the donor has enough USDC.
 - **Approve** covers exactly the donated amount, and is skipped when the current allowance is enough.
 - **Donate** is simulated first. The minimum is 1 USDC (`MIN_DONATION`).
-- If the donation was sent but cannot be confirmed in time, it throws `DonationUnconfirmedError`. Never show that as a failure: the donor could donate twice.
+- If the donation was sent but cannot be confirmed in time, it throws `TransactionUnconfirmedError`. Never show that as a failure: the donor could donate twice.
 - Campaign totals come from the database. The Alchemy webhook saves each `DonationReceived` event in the `donations` table and copies the event's `totalDonated` and `donorCount` to the campaign, so an open page shows the new totals only after a reload.
 - Alchemy can deliver an event twice or out of order. A donation is identified by its transaction hash and log index, and totals never go down. A donation that a chain reorganization removes is not removed from the database.
 - Each `RefundClaimed` event is saved in the `refunds` table. It does not change the campaign totals, as on the contract. My Donations lists it as its own entry, because one refund returns everything the donor gave to that campaign.
 
 ---
 
-## Fund Withdrawal Flow (Planned — FUNDRAISER only)
+## Fund Withdrawal Flow
 
-Only the campaign creator (fundraiser) can call `withdraw(campaignId, amount)`. The smart contract enforces this.
+The **Withdraw** button in My Campaigns opens a dialog with the campaign's `withdrawableBalance`, read from the contract, and calls `withdraw(campaignId, amount)`. The code is in [`src/features/campaign/_shared/contract/withdraw-funds.ts`](../src/features/campaign/_shared/contract/withdraw-funds.ts).
 
-```ts
-writeContract({
-  address: pawfundAddress,
-  abi: pawfundAbi,
-  functionName: 'withdraw',
-  args: [campaignId, amount],
-})
-```
+- Only the wallet that created the campaign can withdraw. The flow checks this before any wallet prompt.
+- A fundraiser can withdraw while the campaign is active and after it ended, but not once it is cancelled.
+- The webhook saves each `Withdrawal` event in the `withdrawals` table. `GET /api/campaigns/{id}/withdrawals` makes them public.
 
-This transfers `amount` of the campaign's available USDC from the Pawfund contract to the fundraiser's wallet.
+---
+
+## Cancel Campaign Flow
+
+**Cancel campaign** in the menu of a My Campaigns card calls `cancelCampaign(campaignId)`, for active and ended campaigns. The code is in [`src/features/campaign/_shared/contract/cancel-campaign.ts`](../src/features/campaign/_shared/contract/cancel-campaign.ts).
+
+- Cancelling is permanent and lets every donor claim a refund, so the fundraiser must type the campaign title.
+- The contract takes back everything that was withdrawn (`totalWithdrawn`). The dialog shows that amount, and the flow checks the balance and approves exactly that amount first.
+- The status changes when the webhook receives `CampaignCancelled`. Until then the card shows "Cancelling...".
+
+---
+
+## Refund Flow
+
+Donors of a cancelled campaign call `claimRefund(campaignId)`. The code is in [`src/features/donation/_shared/api/claim-refund.ts`](../src/features/donation/_shared/api/claim-refund.ts).
+
+- One claim returns everything the wallet gave to that campaign, so there is one button per campaign, not per donation.
+- My Donations lists the refunds from `GET /api/supporter/refunds`. The amount comes from the contract's `refundableAmount`, which already leaves out a claim whose webhook did not arrive yet.
+- The page of a cancelled campaign shows the same button to any connected wallet with a refund. Fundraisers and unregistered donors cannot open My Donations.
+
+---
+
+## Sending Transactions
+
+Every flow that sends a transaction uses the helpers in [`src/lib/pawfund/transaction.ts`](../src/lib/pawfund/transaction.ts) and the `usePawfundTransaction` hook, which reports the result with a toast. Never show `TransactionUnconfirmedError` as a failure.
 
 ---
 

@@ -1,7 +1,6 @@
 import { Checkbox } from "@/shadcn-ui/checkbox"
 import { Field, FieldError, FieldLabel } from "@/shadcn-ui/field"
 import { cn } from "@/utils"
-import { Route } from "next"
 import Link from "next/link"
 import * as z from "zod"
 import { useHookForm } from "@/lib/hook-form"
@@ -61,19 +60,11 @@ function TermsCheckbox({
                 className="felx text- gap-1 font-normal"
               >
                 I agree to the
-                <Link
-                  href={"/terms" as Route}
-                  target="_blank"
-                  className="underline"
-                >
+                <Link href={"/terms"} target="_blank" className="underline">
                   Terms of Service
                 </Link>
                 and
-                <Link
-                  href={"/privacy" as Route}
-                  target="_blank"
-                  className="underline"
-                >
+                <Link href={"/privacy"} target="_blank" className="underline">
                   Privacy Policy
                 </Link>
                 of Paw Fund.

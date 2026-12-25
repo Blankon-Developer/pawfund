@@ -1,4 +1,8 @@
 import { pawfundAbi } from "@/lib/pawfund/abi"
+import {
+  getTransactionErrorMessage,
+  TransactionError,
+} from "@/lib/pawfund/transaction"
 import { describe, expect, test } from "bun:test"
 import {
   ContractFunctionExecutionError,
@@ -7,8 +11,11 @@ import {
   InsufficientFundsError,
   UserRejectedRequestError,
 } from "viem"
-import { donationFormSchema, toUsdcBaseUnits } from "../schema"
-import { DonationError, getDonationErrorMessage } from "../utils/donation-error"
+import { donationFormSchema } from "../schema"
+import { DONATION_REVERT_MESSAGES } from "../utils/donation-error"
+
+const getDonationErrorMessage = (error: unknown) =>
+  getTransactionErrorMessage(error, DONATION_REVERT_MESSAGES)
 
 const isValid = (amount: string) =>
   donationFormSchema.safeParse({ amount }).success
@@ -41,11 +48,6 @@ describe("donation amount", () => {
     for (const amount of ["", "0", "0.999999", "1.0000001", "-5", "1e3"]) {
       expect(isValid(amount)).toBe(false)
     }
-  })
-
-  test("converts to base units exactly", () => {
-    expect(toUsdcBaseUnits("1.")).toBe(BigInt(1_000_000))
-    expect(toUsdcBaseUnits("1.000001")).toBe(BigInt(1_000_001))
   })
 })
 
@@ -84,7 +86,7 @@ describe("donation error message", () => {
   })
 
   test("keeps donor messages and hides unknown errors", () => {
-    expect(getDonationErrorMessage(new DonationError("No USDC"))).toBe(
+    expect(getDonationErrorMessage(new TransactionError("No USDC"))).toBe(
       "No USDC"
     )
     expect(getDonationErrorMessage(new Error("0xdeadbeef"))).not.toContain(

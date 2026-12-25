@@ -1,9 +1,9 @@
-import { Button } from "@/shadcn-ui/button"
 import { ProgressCircle } from "@/shadcn-ui/progress"
 import { timeRemaining } from "@/utils/format-date"
-import { Calendar, Goal, HandHeart, Heart, Share } from "lucide-react"
+import { Calendar, Goal, HandHeart, Heart } from "lucide-react"
 import numeral from "numeral"
 import { DonationDialogTrigger } from "./input-donation-dialog"
+import { ShareButton } from "./share-button"
 import { cn } from "@/utils"
 
 type FloatingDonationFieldProps = {
@@ -84,15 +84,12 @@ export function FloatingDonationField({
         </div>
       </div>
       <div className="flex grow gap-3">
-        <Button
+        <ShareButton
+          campaignId={campaignId}
           variant={"secondary"}
           size={"lg"}
           className="bg-gray-200 dark:bg-secondary"
-          disabled={disabled}
-        >
-          <Share />
-          Share
-        </Button>
+        />
         <DonationDialogTrigger
           campaignId={campaignId}
           disabled={disabled}

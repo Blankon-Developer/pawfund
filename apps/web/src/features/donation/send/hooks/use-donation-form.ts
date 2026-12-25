@@ -2,13 +2,10 @@
 
 import type { DonationStep } from "@/features/donation/_shared/api"
 import { useHookForm } from "@/lib/hook-form"
+import { toUsdcBaseUnits } from "@/utils/usdc-amount"
 import { useAppKit } from "@reown/appkit/react"
 import { useAccount } from "wagmi"
-import {
-  donationFormSchema,
-  toUsdcBaseUnits,
-  type DonationFormValues,
-} from "../schema"
+import { donationFormSchema, type DonationFormValues } from "../schema"
 import { useSendDonation } from "./use-send-donation"
 
 const STEP_LABELS: Record<DonationStep, string> = {

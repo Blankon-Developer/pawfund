@@ -62,3 +62,25 @@ export async function requireFundraiser(): Promise<{ id: string }> {
 
   return fundraiser
 }
+
+/** Returns the database id of the signed-in supporter or fundraiser. */
+export async function requireRegisteredUser(): Promise<{ id: string }> {
+  const session = await getServerSession()
+  if (!session) {
+    throw new AuthError("Authentication required.", 401, "UNAUTHORIZED")
+  }
+
+  const [user] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      and(eq(users.walletAddress, session.address), isNull(users.deletedAt))
+    )
+    .limit(1)
+
+  if (!user) {
+    throw new AuthError("Insufficient permissions.", 403, "FORBIDDEN")
+  }
+
+  return user
+}
