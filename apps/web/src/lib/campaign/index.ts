@@ -1,5 +1,6 @@
 export { activateCampaign } from "./activate-campaign"
 export { cancelCampaign } from "./cancel-campaign"
+export { createCampaignReport } from "./create-campaign-report"
 export { createPendingCampaign } from "./create-campaign"
 export { getPublicCampaignDetail } from "./get-campaign-detail"
 export { getCampaignImagePrefix } from "./image"

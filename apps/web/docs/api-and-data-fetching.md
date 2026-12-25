@@ -267,6 +267,7 @@ The token is available from:
 | `GET` | `/api/campaigns/{id}` | Get an active, completed, or cancelled campaign by UUID (404 for `pending` and `failed`) | No |
 | `GET` | `/api/campaigns/{id}/donations` | List a campaign's donations, newest first. Query: `page`, `pageSize` (max 100). 404 for the same campaigns as above | No |
 | `GET` | `/api/campaigns/{id}/withdrawals` | List a campaign's withdrawals, newest first. Query: `page`, `pageSize` (max 100). 404 for the same campaigns as above | No |
+| `POST` | `/api/campaigns/{id}/reports` | Report a campaign with a `reason` (`scam`, `misleading`, `inappropriate`, `other`) and `details` (required for `other`). Once per user (409), and not for your own campaign (403). Review reports in the `campaign_reports` table with `bun run db:studio` | Yes (registered) |
 | `GET` | `/api/fundraiser/campaigns` | List the signed-in fundraiser's campaigns in every status. Query: `sortBy`, `filter` (status), `page`, `pageSize` (max 100) | Yes (fundraiser) |
 | `POST` | `/api/fundraiser/campaigns` | Save a new campaign as `pending`, before it is registered on the contract | Yes (fundraiser) |
 | `POST` | `/api/webhooks/alchemy` | Receive Pawfund contract events; activates campaigns, records donations with the campaign totals, marks campaigns as cancelled, and records refunds and withdrawals | Alchemy signature |
@@ -283,7 +284,7 @@ The token is available from:
 
 > Paths that start with `/api/` are route handlers in this app. The others are from the old mocked backend and are no longer used.
 >
-> More endpoints will be added as features are built (withdrawal, etc.).
+> More endpoints will be added as features are built.
 
 ---
 

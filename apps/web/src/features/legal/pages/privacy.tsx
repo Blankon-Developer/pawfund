@@ -35,6 +35,10 @@ function PrivacyPage() {
             <strong>Blockchain activity:</strong> donations, withdrawals,
             cancellations and refunds that the Pawfund contract publishes.
           </li>
+          <li>
+            <strong>Reports:</strong> the campaign you report, your reason and
+            details, and your account. Only we can see reports.
+          </li>
         </ul>
       </LegalSection>
 
@@ -66,6 +70,7 @@ function PrivacyPage() {
         <ul>
           <li>To sign you in and show your account.</li>
           <li>To publish campaigns, donations and withdrawals.</li>
+          <li>To look into reported campaigns.</li>
           <li>To contact you about your account or campaign.</li>
         </ul>
         <p>

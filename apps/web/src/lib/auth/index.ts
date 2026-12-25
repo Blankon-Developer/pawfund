@@ -1,6 +1,11 @@
 export { findAuthProfileByWallet } from "./auth-profile"
 export { AuthError } from "./errors"
-export { getCurrentUser, requireAuth, requireFundraiser } from "./get-current-user"
+export {
+  getCurrentUser,
+  requireAuth,
+  requireFundraiser,
+  requireRegisteredUser,
+} from "./get-current-user"
 export {
   handleAuthRouteError,
   jsonError,
