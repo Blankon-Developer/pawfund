@@ -55,3 +55,12 @@ export type CampaignDonationData = {
   donatedOn: string
   txHash: string
 }
+
+export type CampaignWithdrawalData = {
+  id: string
+  /** USDC. */
+  amount: number
+  /** Time of the block, in ISO 8601 format. */
+  withdrawnOn: string
+  txHash: string
+}

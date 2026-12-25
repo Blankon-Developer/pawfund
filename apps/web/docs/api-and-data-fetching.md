@@ -266,6 +266,7 @@ The token is available from:
 | `GET` | `/api/campaigns` | List campaigns that are on the contract. Query: `search` (title, short description, fundraiser name), `sortBy`, `filter` (`active` by default, `completed`, `cancelled`), `page`, `pageSize` (max 100) | No |
 | `GET` | `/api/campaigns/{id}` | Get an active, completed, or cancelled campaign by UUID (404 for `pending` and `failed`) | No |
 | `GET` | `/api/campaigns/{id}/donations` | List a campaign's donations, newest first. Query: `page`, `pageSize` (max 100). 404 for the same campaigns as above | No |
+| `GET` | `/api/campaigns/{id}/withdrawals` | List a campaign's withdrawals, newest first. Query: `page`, `pageSize` (max 100). 404 for the same campaigns as above | No |
 | `GET` | `/api/fundraiser/campaigns` | List the signed-in fundraiser's campaigns in every status. Query: `sortBy`, `filter` (status), `page`, `pageSize` (max 100) | Yes (fundraiser) |
 | `POST` | `/api/fundraiser/campaigns` | Save a new campaign as `pending`, before it is registered on the contract | Yes (fundraiser) |
 | `POST` | `/api/webhooks/alchemy` | Receive Pawfund contract events; activates campaigns, records donations with the campaign totals, marks campaigns as cancelled, and records refunds and withdrawals | Alchemy signature |
