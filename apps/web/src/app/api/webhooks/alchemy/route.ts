@@ -4,10 +4,14 @@ import {
   jsonSuccess,
   jsonValidationError,
 } from "@/lib/auth"
-import { activateCampaign } from "@/lib/campaign"
+import {
+  activateCampaign,
+  cancelCampaign,
+  recordDonation,
+} from "@/lib/campaign"
 import {
   alchemyWebhookSchema,
-  getCampaignCreatedEvents,
+  getPawfundEvents,
   isValidWebhookSignature,
 } from "@/lib/pawfund/webhook"
 import { getWebhookConfig } from "@/lib/pawfund/webhook-config"
@@ -57,18 +61,29 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    let activated = 0
-    for (const event of getCampaignCreatedEvents(
+    const processed = { activated: 0, donations: 0, cancelled: 0 }
+    // One at a time, in the order they happened on the contract.
+    for (const event of getPawfundEvents(
       payload.data,
       config.contractAddress
     )) {
-      if (await activateCampaign(event)) activated += 1
+      switch (event.type) {
+        case "CampaignCreated":
+          if (await activateCampaign(event)) processed.activated += 1
+          break
+        case "DonationReceived":
+          if (await recordDonation(event)) processed.donations += 1
+          break
+        case "CampaignCancelled":
+          if (await cancelCampaign(event)) processed.cancelled += 1
+          break
+      }
     }
 
-    return jsonSuccess(
-      { activated },
-      { code: "WEBHOOK_PROCESSED", message: "Webhook processed successfully." }
-    )
+    return jsonSuccess(processed, {
+      code: "WEBHOOK_PROCESSED",
+      message: "Webhook processed successfully.",
+    })
   } catch (error) {
     return handleAuthRouteError(error)
   }

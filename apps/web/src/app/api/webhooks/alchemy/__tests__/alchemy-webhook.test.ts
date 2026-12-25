@@ -1,9 +1,9 @@
 import { db } from "@/db"
-import { campaigns, fundraisers, users } from "@/db/schema"
+import { campaigns, donations, fundraisers, users } from "@/db/schema"
 import { pawfundAbi, toContractCampaignId } from "@/lib/pawfund"
 import type { WebhookConfig } from "@/lib/pawfund/webhook-config"
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test"
-import { eq } from "drizzle-orm"
+import { asc, eq } from "drizzle-orm"
 import { NextRequest } from "next/server"
 import { createHmac } from "node:crypto"
 import {
@@ -17,6 +17,9 @@ const SIGNING_KEY = "whsec_test"
 const CONTRACT = "0x5FbDB2315678afecb367f032d93F642f64180aa3"
 const FUNDRAISER = "0x71bE63f3384f5fb98995898A86B02Fb2426c5788"
 const OTHER_WALLET = "0xFABB0ac9d68B0B445fB7357272Ff202C5651694a"
+const DONOR = "0x1CBd3b2770909D4e10f157cABC84C7264073C9Ec"
+const TX_HASH: Hex = `0x${"a1".repeat(32)}`
+const BLOCK_TIME = 1_800_000_000
 const GOAL = BigInt(1_234_560_000)
 const END_AT = BigInt(1_900_000_000)
 
@@ -50,6 +53,7 @@ function createdLog(
 
   return {
     index: 0,
+    transaction: { hash: TX_HASH },
     topics: topics as Hex[],
     data: encodeAbiParameters(
       [{ type: "uint256" }, { type: "uint256" }],
@@ -59,6 +63,64 @@ function createdLog(
     account: { address: (overrides.contract ?? CONTRACT).toLowerCase() },
   }
 }
+
+function donationLog(donation: {
+  amount: number
+  total: number
+  donors: number
+  index?: number
+  txHash?: Hex
+  donor?: Address
+  id?: string
+  contract?: Address
+}) {
+  return {
+    index: donation.index ?? 1,
+    transaction: { hash: donation.txHash ?? TX_HASH },
+    topics: encodeEventTopics({
+      abi: pawfundAbi,
+      eventName: "DonationReceived",
+      args: {
+        campaignId: toContractCampaignId(donation.id ?? campaignId),
+        donor: donation.donor ?? DONOR,
+      },
+    }) as Hex[],
+    data: encodeAbiParameters(
+      [{ type: "uint256" }, { type: "uint256" }, { type: "uint256" }],
+      [BigInt(donation.amount), BigInt(donation.total), BigInt(donation.donors)]
+    ),
+    account: { address: (donation.contract ?? CONTRACT).toLowerCase() },
+  }
+}
+
+function cancelledLog(fundraiser: Address = FUNDRAISER, index = 2) {
+  return {
+    index,
+    transaction: { hash: TX_HASH },
+    topics: encodeEventTopics({
+      abi: pawfundAbi,
+      eventName: "CampaignCancelled",
+      args: { campaignId: toContractCampaignId(campaignId), fundraiser },
+    }) as Hex[],
+    data: encodeAbiParameters(
+      [{ type: "uint256" }, { type: "uint256" }],
+      [BigInt(0), BigInt(0)]
+    ),
+    account: { address: CONTRACT.toLowerCase() },
+  }
+}
+
+async function getProcessed(res: Response) {
+  expect(res.status).toBe(200)
+  return (await res.json()).data
+}
+
+const processed = (overrides = {}) => ({
+  activated: 0,
+  donations: 0,
+  cancelled: 0,
+  ...overrides,
+})
 
 function post(body: unknown, signature?: string) {
   const rawBody = typeof body === "string" ? body : JSON.stringify(body)
@@ -77,7 +139,10 @@ function post(body: unknown, signature?: string) {
 
 const payload = (...logs: unknown[]) => ({
   webhookId: "wh_test",
-  event: { data: { block: { number: 1, logs } }, network: "BASE_SEPOLIA" },
+  event: {
+    data: { block: { number: 7, timestamp: BLOCK_TIME, logs } },
+    network: "BASE_SEPOLIA",
+  },
 })
 
 async function getStatus() {
@@ -88,12 +153,30 @@ async function getStatus() {
   return row.status
 }
 
+async function getTotals() {
+  const [row] = await db
+    .select({ raised: campaigns.raisedAmount, donors: campaigns.donorCount })
+    .from(campaigns)
+    .where(eq(campaigns.id, campaignId))
+  return { raised: Number(row.raised), donors: row.donors }
+}
+
+const getDonations = () =>
+  db
+    .select()
+    .from(donations)
+    .where(eq(donations.campaignId, campaignId))
+    .orderBy(asc(donations.amount))
+
 async function cleanUp() {
   const [user] = await db
     .select({ id: users.id })
     .from(users)
     .where(eq(users.walletAddress, FUNDRAISER))
   if (!user) return
+  if (campaignId) {
+    await db.delete(donations).where(eq(donations.campaignId, campaignId))
+  }
   await db.delete(campaigns).where(eq(campaigns.fundraiserId, user.id))
   await db.delete(users).where(eq(users.id, user.id))
 }
@@ -162,12 +245,12 @@ describe("POST /api/webhooks/alchemy", () => {
 
     const first = await post(body)
     expect(first.status).toBe(200)
-    expect((await first.json()).data).toEqual({ activated: 1 })
+    expect((await first.json()).data).toEqual(processed({ activated: 1 }))
     expect(await getStatus()).toBe("active")
 
     const second = await post(body)
     expect(second.status).toBe(200)
-    expect((await second.json()).data).toEqual({ activated: 0 })
+    expect((await second.json()).data).toEqual(processed())
     expect(await getStatus()).toBe("active")
   })
 
@@ -190,12 +273,14 @@ describe("POST /api/webhooks/alchemy", () => {
   ] as const)("ignores an event with another %s", async (_, overrides) => {
     const res = await post(payload(createdLog(overrides)))
     expect(res.status).toBe(200)
-    expect((await res.json()).data).toEqual({ activated: 0 })
+    expect((await res.json()).data).toEqual(processed())
     expect(await getStatus()).toBe("pending")
   })
 
   test("skips other events in the same block", async () => {
     const unknownLog = {
+      index: 3,
+      transaction: { hash: TX_HASH },
       topics: [`0x${"ab".repeat(32)}`],
       data: "0x",
       account: { address: CONTRACT },
@@ -208,6 +293,165 @@ describe("POST /api/webhooks/alchemy", () => {
       )
     )
     expect(res.status).toBe(200)
+    expect(await getStatus()).toBe("active")
+  })
+
+  test("records a donation once and copies the contract totals", async () => {
+    // The total is higher than the amount: earlier events were missed.
+    const body = payload(
+      donationLog({ amount: 5_000_000, total: 25_000_000, donors: 3 })
+    )
+
+    expect(await getProcessed(await post(body))).toEqual(
+      processed({ donations: 1 })
+    )
+    expect(await getProcessed(await post(body))).toEqual(processed())
+
+    expect(await getTotals()).toEqual({ raised: 25_000_000, donors: 3 })
+    expect(await getDonations()).toEqual([
+      {
+        txHash: TX_HASH,
+        logIndex: 1,
+        campaignId,
+        donorAddress: DONOR,
+        amount: BigInt(5_000_000),
+        blockNumber: BigInt(7),
+        donatedAt: new Date(BLOCK_TIME * 1000),
+      },
+    ])
+  })
+
+  test("keeps the newest totals when donations arrive out of order", async () => {
+    const older = donationLog({
+      amount: 1_000_000,
+      total: 1_000_000,
+      donors: 1,
+    })
+    const newer = donationLog({
+      amount: 2_000_000,
+      total: 3_000_000,
+      donors: 2,
+      txHash: `0x${"b2".repeat(32)}`,
+      donor: OTHER_WALLET,
+    })
+
+    await post(payload(newer))
+    await post(payload(older))
+
+    expect(await getTotals()).toEqual({ raised: 3_000_000, donors: 2 })
+    expect(await getDonations()).toHaveLength(2)
+  })
+
+  test("records two donations of one transaction", async () => {
+    const res = await post(
+      payload(
+        donationLog({
+          amount: 2_000_000,
+          total: 3_000_000,
+          donors: 1,
+          index: 5,
+        }),
+        donationLog({
+          amount: 1_000_000,
+          total: 1_000_000,
+          donors: 1,
+          index: 4,
+        })
+      )
+    )
+    expect(await getProcessed(res)).toEqual(processed({ donations: 2 }))
+    expect(await getTotals()).toEqual({ raised: 3_000_000, donors: 1 })
+  })
+
+  test("does not count the same donation twice in parallel", async () => {
+    const body = payload(
+      donationLog({ amount: 1_000_000, total: 1_000_000, donors: 1 })
+    )
+    const results = await Promise.all(
+      Array.from({ length: 5 }, async () => getProcessed(await post(body)))
+    )
+    expect(results.filter((result) => result.donations === 1)).toHaveLength(1)
+    expect(await getDonations()).toHaveLength(1)
+  })
+
+  test("keeps a donation that arrives before CampaignCreated", async () => {
+    await post(
+      payload(donationLog({ amount: 1_000_000, total: 1_000_000, donors: 1 }))
+    )
+    expect(await getStatus()).toBe("pending")
+
+    await post(payload(createdLog()))
+    expect(await getStatus()).toBe("active")
+    expect(await getTotals()).toEqual({ raised: 1_000_000, donors: 1 })
+  })
+
+  test("ignores donations to another contract or an unknown campaign", async () => {
+    const donation = { amount: 1_000_000, total: 1_000_000, donors: 1 }
+    const res = await post(
+      payload(
+        donationLog({ ...donation, contract: OTHER_WALLET }),
+        donationLog({ ...donation, id: "33333333-3333-4333-8333-333333333333" })
+      )
+    )
+    expect(await getProcessed(res)).toEqual(processed())
+    expect(await getTotals()).toEqual({ raised: 0, donors: 0 })
+  })
+
+  test("accepts block numbers and times as hex strings", async () => {
+    const log = donationLog({ amount: 1_000_000, total: 1_000_000, donors: 1 })
+    const res = await post({
+      event: {
+        data: {
+          block: {
+            number: "0x7",
+            timestamp: `0x${BLOCK_TIME.toString(16)}`,
+            logs: [{ ...log, index: "0x1" }],
+          },
+        },
+      },
+    })
+    expect(await getProcessed(res)).toEqual(processed({ donations: 1 }))
+    expect(await getDonations()).toMatchObject([
+      {
+        logIndex: 1,
+        blockNumber: BigInt(7),
+        donatedAt: new Date(BLOCK_TIME * 1000),
+      },
+    ])
+  })
+
+  test("cancels an active campaign and keeps its totals", async () => {
+    // Listed out of order: they must run in log order.
+    const res = await post(
+      payload(
+        cancelledLog(),
+        donationLog({ amount: 1_000_000, total: 1_000_000, donors: 1 }),
+        createdLog()
+      )
+    )
+    expect(await getProcessed(res)).toEqual({
+      activated: 1,
+      donations: 1,
+      cancelled: 1,
+    })
+    expect(await getStatus()).toBe("cancelled")
+    expect(await getTotals()).toEqual({ raised: 1_000_000, donors: 1 })
+
+    expect(await getProcessed(await post(payload(cancelledLog())))).toEqual(
+      processed()
+    )
+  })
+
+  test("stays cancelled when CampaignCreated arrives late", async () => {
+    await post(payload(cancelledLog()))
+    await post(payload(createdLog()))
+    expect(await getStatus()).toBe("cancelled")
+  })
+
+  test("ignores a cancellation by another wallet", async () => {
+    await post(payload(createdLog()))
+    const res = await post(payload(cancelledLog(OTHER_WALLET)))
+    expect(await getProcessed(res)).toEqual(processed())
     expect(await getStatus()).toBe("active")
   })
 })
