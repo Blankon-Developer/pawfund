@@ -1,5 +1,9 @@
 export { getCampaigns, createCampaign, getCampaignDetail } from "./_shared/api"
-export { CampaignCard, FundraiserCampaignCard } from "./_shared/components"
+export {
+  CampaignCard,
+  FundraiserCampaignCard,
+  WithdrawalHistory,
+} from "./_shared/components"
 export {
   useGetAllCampaignDonations,
   useGetCampaignDonations,

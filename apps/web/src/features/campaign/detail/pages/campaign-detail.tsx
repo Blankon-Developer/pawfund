@@ -10,6 +10,7 @@ import { formatDate } from "@/utils/format-date"
 import { maskAddress } from "@/utils/mask-address"
 import { ArrowLeftIcon, FlagIcon, TelescopeIcon } from "lucide-react"
 import Link from "next/link"
+import { WithdrawalHistory } from "../../_shared/components"
 import { CampaignDetailData } from "../../_shared/types"
 import { CampaignImage } from "../components/campaign-image"
 import { CampaignStory } from "../components/campaign-story"
@@ -95,6 +96,16 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
           <CampaignStory story={campaign.story} />
           <Separator />
           <Donors campaignId={campaign.id} />
+          <WithdrawalHistory
+            campaignId={campaign.id}
+            title={
+              <>
+                <Separator className="mb-4" />
+                <p className="font-semibold">Withdrawals</p>
+              </>
+            }
+            hideWhenEmpty
+          />
           {/* <Separator /> */}
           {/* Floating donation field for mobile */}
           <FloatingDonationField

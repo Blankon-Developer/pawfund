@@ -65,7 +65,9 @@ function FundraiserCampaignCard({
   // cancelled ones for refunds.
   const canWithdraw = status === "active" || status === "completed"
 
-  const withdrawButton = canWithdraw && (
+  const isRegistered = canWithdraw || status === "cancelled"
+
+  const withdrawButton = isRegistered && (
     <Button
       className="grow"
       variant={"outline"}
@@ -79,7 +81,7 @@ function FundraiserCampaignCard({
         </>
       ) : (
         <>
-          Withdraw
+          {canWithdraw ? "Withdraw" : "Withdrawals"}
           <BanknoteArrowDownIcon />
         </>
       )}
@@ -164,10 +166,11 @@ function FundraiserCampaignCard({
         </div>
       </div>
 
-      {canWithdraw && (
+      {isRegistered && (
         <WithdrawDialog
           campaignId={id}
           title={title}
+          canWithdraw={canWithdraw}
           open={withdrawOpen}
           onOpenChange={setWithdrawOpen}
           onWithdraw={(amount) => withdraw.mutate({ campaignId: id, amount })}

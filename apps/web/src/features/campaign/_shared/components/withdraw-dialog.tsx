@@ -32,6 +32,7 @@ import { Controller } from "react-hook-form"
 import { formatUnits } from "viem"
 import { useReadContract } from "wagmi"
 import { z } from "zod"
+import { WithdrawalHistory } from "./withdrawal-history"
 
 const withdrawFormSchema = (available: bigint) =>
   z.object({
@@ -49,16 +50,19 @@ const withdrawFormSchema = (available: bigint) =>
 type WithdrawDialogProps = {
   campaignId: string
   title: string
+  /** Shows only the history when the funds cannot be withdrawn. */
+  canWithdraw: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Called with a valid amount in USDC base units. */
   onWithdraw: (amount: bigint) => void
 }
 
-/** Shows the balance of a campaign and asks how much of it to withdraw. */
+/** Asks how much of the balance to withdraw, and lists earlier withdrawals. */
 function WithdrawDialog({
   campaignId,
   title,
+  canWithdraw,
   open,
   onOpenChange,
   onWithdraw,
@@ -67,19 +71,33 @@ function WithdrawDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Withdraw Funds</DialogTitle>
+          <DialogTitle>
+            {canWithdraw ? "Withdraw Funds" : "Withdrawals"}
+          </DialogTitle>
           <DialogDescription className="line-clamp-2">
             {title}
           </DialogDescription>
         </DialogHeader>
-        <WithdrawForm
-          campaignId={campaignId}
-          onSubmit={(amount) => {
-            // The wallet window cannot be used while this dialog is open.
-            onOpenChange(false)
-            onWithdraw(amount)
-          }}
-        />
+        {canWithdraw && (
+          <WithdrawForm
+            campaignId={campaignId}
+            onSubmit={(amount) => {
+              // The wallet window cannot be used while this dialog is open.
+              onOpenChange(false)
+              onWithdraw(amount)
+            }}
+          />
+        )}
+        <div className="-mr-3 max-h-60 overflow-y-auto pr-3">
+          <WithdrawalHistory
+            campaignId={campaignId}
+            title={
+              canWithdraw && (
+                <p className="text-sm font-medium">Withdrawal history</p>
+              )
+            }
+          />
+        </div>
       </DialogContent>
     </Dialog>
   )
