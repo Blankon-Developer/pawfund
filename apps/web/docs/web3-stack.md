@@ -194,6 +194,37 @@ writeContract(simulateData!.request)
 
 ---
 
+## Create Campaign Flow
+
+`useCreateCampaign` (behind the **Publish Campaign** button) saves the campaign, then registers it on the contract. The Alchemy webhook makes it public.
+
+```mermaid
+sequenceDiagram
+    participant Fundraiser
+    participant Frontend
+    participant API
+    participant Pawfund Contract
+    participant Alchemy
+
+    Frontend->>Frontend: Check contract address, wallet and network
+    Frontend->>API: POST /api/fundraiser/campaigns
+    API-->>Frontend: Campaign with status pending
+    Frontend->>Fundraiser: Wallet prompt
+    Fundraiser->>Pawfund Contract: createCampaign(campaignId, goalAmount, endAt)
+    Pawfund Contract-->>Frontend: Receipt with CampaignCreated
+    Alchemy->>API: POST /api/webhooks/alchemy
+    API->>API: pending → active when the event matches
+```
+
+- Send the `goalAmount` and `endAt` that the API returned, not the form values. The webhook only activates a campaign when the event's fundraiser, goal and end time equal the saved ones.
+- The connected wallet must be the signed-in wallet, because the contract makes the sender the fundraiser.
+- If registration fails, publishing again with the same values continues with the saved campaign. This is kept in memory only, so a page reload leaves the `pending` campaign unused.
+- The webhook needs `NEXT_PUBLIC_PAWFUND_ADDRESS` and `ALCHEMY_WEBHOOK_SIGNING_KEY`. Setup steps are in [`contracts/README.md`](../../../contracts/README.md#alchemy-custom-webhook). It only handles `CampaignCreated` and ignores every other event for now.
+
+The contract calls live in `src/features/campaign/_shared/contract/`.
+
+---
+
 ## Donation Flow (Planned — not yet built)
 
 Donating USDC to a campaign requires **two sequential transactions**:

@@ -20,6 +20,8 @@ export const env = createEnv({
     AUTH_SESSION_SECRET: z.string().min(32),
     AUTH_CHAIN_ID: z.coerce.number().int().positive().default(84532),
     BASE_RPC_URL: z.url().optional(),
+    /** Signing key of the Alchemy webhook that reports Pawfund events. */
+    ALCHEMY_WEBHOOK_SIGNING_KEY: z.string().min(1).optional(),
     S3_ENDPOINT: z.url().optional(),
     S3_REGION: z.string().min(1).default("auto"),
     S3_BUCKET: z.string().min(1).optional(),

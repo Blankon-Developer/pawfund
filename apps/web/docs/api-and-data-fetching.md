@@ -267,6 +267,7 @@ The token is available from:
 | `GET` | `/api/campaigns/{id}` | Get an active, completed, or cancelled campaign by UUID (404 for `pending` and `failed`) | No |
 | `GET` | `/fundraiser/campaigns` | List authenticated user's campaigns | Yes |
 | `POST` | `/api/fundraiser/campaigns` | Save a new campaign as `pending`, before it is registered on the contract | Yes (fundraiser) |
+| `POST` | `/api/webhooks/alchemy` | Receive Pawfund contract events; makes a `pending` campaign `active` after `CampaignCreated` | Alchemy signature |
 | `POST` | `/api/uploads/campaign-image/presign` | Get pre-signed URL for campaign image upload | Yes (fundraiser) |
 | `POST` | `/api/register/supporter` | Register the signed-in wallet as a supporter | Yes |
 | `POST` | `/api/register/fundraiser` | Register the signed-in wallet as a fundraiser | Yes |
@@ -484,7 +485,8 @@ Place mutation hooks in `src/features/<feature>/_shared/hooks/use-<name>.ts`.
 Mutation hooks accept a `MutationConfig` directly (not wrapped in an options object). They handle success/error feedback internally and expose `mutationConfig` callbacks so callers can chain extra logic (e.g., navigating after success).
 
 ```ts
-// src/features/campaign/_shared/hooks/use-create-campaign.ts
+// Simplified: the real src/features/campaign/_shared/hooks/use-create-campaign.ts also registers
+// the campaign on the contract. See "Create Campaign Flow" in web3-stack.md.
 import { MutationConfig, queryClient } from '@/lib/react-query'
 import { useMutation } from '@tanstack/react-query'
 import { createCampaign } from '../api'
