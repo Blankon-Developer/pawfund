@@ -248,7 +248,7 @@ sequenceDiagram
 - **Before any wallet prompt**, the flow switches to Base Sepolia and checks that the contract is not paused, the campaign is registered and open, and the donor has enough USDC.
 - **Approve** covers exactly the donated amount, and is skipped when the current allowance is enough.
 - **Donate** is simulated first. The minimum is 1 USDC (`MIN_DONATION`).
-- If the donation was sent but cannot be confirmed in time, it throws `DonationUnconfirmedError`. Never show that as a failure: the donor could donate twice.
+- If the donation was sent but cannot be confirmed in time, it throws `TransactionUnconfirmedError`. Never show that as a failure: the donor could donate twice.
 - Campaign totals come from the database. The Alchemy webhook saves each `DonationReceived` event in the `donations` table and copies the event's `totalDonated` and `donorCount` to the campaign, so an open page shows the new totals only after a reload.
 - Alchemy can deliver an event twice or out of order. A donation is identified by its transaction hash and log index, and totals never go down. A donation that a chain reorganization removes is not removed from the database.
 - Each `RefundClaimed` event is saved in the `refunds` table. It does not change the campaign totals, as on the contract. My Donations lists it as its own entry, because one refund returns everything the donor gave to that campaign.
