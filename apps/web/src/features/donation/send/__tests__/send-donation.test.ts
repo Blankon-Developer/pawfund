@@ -11,7 +11,7 @@ import {
   InsufficientFundsError,
   UserRejectedRequestError,
 } from "viem"
-import { donationFormSchema, toUsdcBaseUnits } from "../schema"
+import { donationFormSchema } from "../schema"
 import { DONATION_REVERT_MESSAGES } from "../utils/donation-error"
 
 const getDonationErrorMessage = (error: unknown) =>
@@ -48,11 +48,6 @@ describe("donation amount", () => {
     for (const amount of ["", "0", "0.999999", "1.0000001", "-5", "1e3"]) {
       expect(isValid(amount)).toBe(false)
     }
-  })
-
-  test("converts to base units exactly", () => {
-    expect(toUsdcBaseUnits("1.")).toBe(BigInt(1_000_000))
-    expect(toUsdcBaseUnits("1.000001")).toBe(BigInt(1_000_001))
   })
 })
 

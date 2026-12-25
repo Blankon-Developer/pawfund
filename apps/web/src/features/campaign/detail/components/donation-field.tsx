@@ -14,6 +14,7 @@ import { Progress } from "@/shadcn-ui/progress"
 import { Spinner } from "@/shadcn-ui/spinner"
 import { cn } from "@/utils"
 import { timeRemaining } from "@/utils/format-date"
+import { isAmountInput } from "@/utils/usdc-amount"
 import { Calendar, Goal, HandHeart, Heart, Share } from "lucide-react"
 import numeral from "numeral"
 import { Controller } from "react-hook-form"
@@ -45,12 +46,7 @@ export function DonationField({
     e: React.ChangeEvent<HTMLInputElement>,
     callback: (value: string) => void
   ) => {
-    const value = e.target.value
-    // Only allow numbers, one decimal point, and only one zero before decimal
-    const regex = /^0(\.\d*)?$|^[1-9]\d*(\.\d*)?$|^$/
-    if (regex.test(value)) {
-      callback(value)
-    }
+    if (isAmountInput(e.target.value)) callback(e.target.value)
   }
 
   const goal = `${numeral(goalAmount)

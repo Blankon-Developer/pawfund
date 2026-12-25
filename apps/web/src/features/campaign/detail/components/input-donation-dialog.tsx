@@ -19,6 +19,7 @@ import {
   InputGroupInput,
 } from "@/shadcn-ui/input-group"
 import { Spinner } from "@/shadcn-ui/spinner"
+import { isAmountInput } from "@/utils/usdc-amount"
 import { HandHeart } from "lucide-react"
 import React, { useState } from "react"
 import { Controller } from "react-hook-form"
@@ -49,12 +50,7 @@ function DonationDialogTrigger({
     e: React.ChangeEvent<HTMLInputElement>,
     callback: (value: string) => void
   ) => {
-    const value = e.target.value
-    // Only allow numbers, one decimal point, and only one zero before decimal
-    const regex = /^0(\.\d*)?$|^[1-9]\d*(\.\d*)?$|^$/
-    if (regex.test(value)) {
-      callback(value)
-    }
+    if (isAmountInput(e.target.value)) callback(e.target.value)
   }
 
   return (
