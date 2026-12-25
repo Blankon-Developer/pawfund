@@ -215,7 +215,7 @@ sequenceDiagram
 - Send the `goalAmount` and `endAt` that the API returned, not the form values. The webhook only activates a campaign when the event's fundraiser, goal and end time equal the saved ones.
 - The connected wallet must be the signed-in wallet, because the contract makes the sender the fundraiser.
 - If registration fails, publishing again with the same values continues with the saved campaign. This is kept in memory only, so a page reload leaves the `pending` campaign unused.
-- The webhook needs `NEXT_PUBLIC_PAWFUND_ADDRESS` and `ALCHEMY_WEBHOOK_SIGNING_KEY`. Setup steps are in [`contracts/README.md`](../../../contracts/README.md#alchemy-custom-webhook). It handles `CampaignCreated`, `DonationReceived`, `CampaignCancelled` and `RefundClaimed`, and ignores every other event.
+- The webhook needs `NEXT_PUBLIC_PAWFUND_ADDRESS` and `ALCHEMY_WEBHOOK_SIGNING_KEY`. Setup steps are in [`contracts/README.md`](../../../contracts/README.md#alchemy-custom-webhook). It handles `CampaignCreated`, `DonationReceived`, `CampaignCancelled`, `RefundClaimed` and `Withdrawal`, and ignores every other event.
 
 The contract calls live in `src/features/campaign/_shared/contract/`.
 

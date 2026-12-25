@@ -1,5 +1,12 @@
 import { db } from "@/db"
-import { campaigns, donations, fundraisers, refunds, users } from "@/db/schema"
+import {
+  campaigns,
+  donations,
+  fundraisers,
+  refunds,
+  users,
+  withdrawals,
+} from "@/db/schema"
 import { pawfundAbi, toContractCampaignId } from "@/lib/pawfund"
 import type { WebhookConfig } from "@/lib/pawfund/webhook-config"
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test"
@@ -130,6 +137,31 @@ function refundLog(overrides: { id?: string; contract?: Address } = {}) {
   }
 }
 
+function withdrawalLog(
+  overrides: { id?: string; fundraiser?: Address; contract?: Address } = {}
+) {
+  return {
+    index: 4,
+    transaction: { hash: TX_HASH },
+    topics: encodeEventTopics({
+      abi: pawfundAbi,
+      eventName: "Withdrawal",
+      args: {
+        campaignId: toContractCampaignId(overrides.id ?? campaignId),
+        fundraiser: overrides.fundraiser ?? FUNDRAISER,
+      },
+    }) as Hex[],
+    data: encodeAbiParameters(
+      [{ type: "uint256" }, { type: "uint256" }],
+      [BigInt(2_000_000), BigInt(3_000_000)]
+    ),
+    account: { address: (overrides.contract ?? CONTRACT).toLowerCase() },
+  }
+}
+
+const getWithdrawals = () =>
+  db.select().from(withdrawals).where(eq(withdrawals.campaignId, campaignId))
+
 async function getProcessed(res: Response) {
   expect(res.status).toBe(200)
   return (await res.json()).data
@@ -140,6 +172,7 @@ const processed = (overrides = {}) => ({
   donations: 0,
   cancelled: 0,
   refunded: 0,
+  withdrawals: 0,
   ...overrides,
 })
 
@@ -198,6 +231,7 @@ async function cleanUp() {
   if (campaignId) {
     await db.delete(donations).where(eq(donations.campaignId, campaignId))
     await db.delete(refunds).where(eq(refunds.campaignId, campaignId))
+    await db.delete(withdrawals).where(eq(withdrawals.campaignId, campaignId))
   }
   await db.delete(campaigns).where(eq(campaigns.fundraiserId, user.id))
   await db.delete(users).where(eq(users.id, user.id))
@@ -510,5 +544,40 @@ describe("POST /api/webhooks/alchemy", () => {
       )
     )
     expect(await getProcessed(res)).toEqual(processed())
+  })
+
+  test("records a withdrawal once and keeps the campaign totals", async () => {
+    const body = payload(
+      donationLog({ amount: 5_000_000, total: 5_000_000, donors: 1 }),
+      withdrawalLog()
+    )
+    expect(await getProcessed(await post(body))).toEqual(
+      processed({ donations: 1, withdrawals: 1 })
+    )
+    expect(await getProcessed(await post(body))).toEqual(processed())
+
+    expect(await getTotals()).toEqual({ raised: 5_000_000, donors: 1 })
+    expect(await getWithdrawals()).toEqual([
+      {
+        txHash: TX_HASH,
+        logIndex: 4,
+        campaignId,
+        amount: BigInt(2_000_000),
+        blockNumber: BigInt(7),
+        withdrawnAt: new Date(BLOCK_TIME * 1000),
+      },
+    ])
+  })
+
+  test("ignores withdrawals of another wallet, contract or campaign", async () => {
+    const res = await post(
+      payload(
+        withdrawalLog({ fundraiser: OTHER_WALLET }),
+        withdrawalLog({ contract: OTHER_WALLET }),
+        withdrawalLog({ id: "33333333-3333-4333-8333-333333333333" })
+      )
+    )
+    expect(await getProcessed(res)).toEqual(processed())
+    expect(await getWithdrawals()).toEqual([])
   })
 })

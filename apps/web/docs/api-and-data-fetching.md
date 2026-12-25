@@ -268,7 +268,7 @@ The token is available from:
 | `GET` | `/api/campaigns/{id}/donations` | List a campaign's donations, newest first. Query: `page`, `pageSize` (max 100). 404 for the same campaigns as above | No |
 | `GET` | `/api/fundraiser/campaigns` | List the signed-in fundraiser's campaigns in every status. Query: `sortBy`, `filter` (status), `page`, `pageSize` (max 100) | Yes (fundraiser) |
 | `POST` | `/api/fundraiser/campaigns` | Save a new campaign as `pending`, before it is registered on the contract | Yes (fundraiser) |
-| `POST` | `/api/webhooks/alchemy` | Receive Pawfund contract events; activates campaigns, records donations with the campaign totals, marks campaigns as cancelled, and records refunds | Alchemy signature |
+| `POST` | `/api/webhooks/alchemy` | Receive Pawfund contract events; activates campaigns, records donations with the campaign totals, marks campaigns as cancelled, and records refunds and withdrawals | Alchemy signature |
 | `POST` | `/api/uploads/campaign-image/presign` | Get pre-signed URL for campaign image upload | Yes (fundraiser) |
 | `POST` | `/api/register/supporter` | Register the signed-in wallet as a supporter | Yes |
 | `POST` | `/api/register/fundraiser` | Register the signed-in wallet as a fundraiser | Yes |

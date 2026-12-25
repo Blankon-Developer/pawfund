@@ -7,6 +7,7 @@ export { listFundraiserCampaigns } from "./list-fundraiser-campaigns"
 export { listPublicCampaigns } from "./list-public-campaigns"
 export { recordDonation } from "./record-donation"
 export { recordRefund } from "./record-refund"
+export { recordWithdrawal } from "./record-withdrawal"
 export { toUsdc } from "./usdc"
 export {
   createCampaignSchema,
