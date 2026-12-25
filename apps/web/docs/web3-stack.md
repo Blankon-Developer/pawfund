@@ -275,6 +275,15 @@ The **Withdraw** button in My Campaigns opens a dialog with the campaign's `with
 
 ---
 
+## Refund Flow
+
+Donors of a cancelled campaign call `claimRefund(campaignId)`. The code is in [`src/features/donation/_shared/api/claim-refund.ts`](../src/features/donation/_shared/api/claim-refund.ts).
+
+- One claim returns everything the wallet gave to that campaign, so there is one button per campaign, not per donation.
+- My Donations lists the refunds from `GET /api/supporter/refunds`. The amount comes from the contract's `refundableAmount`, which already leaves out a claim whose webhook did not arrive yet.
+
+---
+
 ## Sending Transactions
 
 Every flow that sends a transaction uses the helpers in [`src/lib/pawfund/transaction.ts`](../src/lib/pawfund/transaction.ts) and the `usePawfundTransaction` hook, which reports the result with a toast. Never show `TransactionUnconfirmedError` as a failure.
