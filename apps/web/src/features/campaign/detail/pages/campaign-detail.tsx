@@ -4,11 +4,10 @@ import { BackButton } from "@/components/back-button"
 import { MainContainer } from "@/components/main-container"
 import { H3, Text } from "@/components/typography"
 import { env } from "@/lib/env"
-import { Button } from "@/shadcn-ui/button"
 import { Separator } from "@/shadcn-ui/separator"
 import { formatDate } from "@/utils/format-date"
 import { maskAddress } from "@/utils/mask-address"
-import { ArrowLeftIcon, FlagIcon, TelescopeIcon } from "lucide-react"
+import { ArrowLeftIcon, TelescopeIcon } from "lucide-react"
 import Link from "next/link"
 import { WithdrawalHistory } from "../../_shared/components"
 import { CampaignDetailData } from "../../_shared/types"
@@ -20,6 +19,7 @@ import { FloatingDonationField } from "../components/floating-donation-field"
 import { Fundraiser } from "../components/fundraiser"
 import { MoreCampaignsSection } from "../components/more-campaigns-section"
 import { RefundNotice } from "../components/refund-notice"
+import { ReportButton } from "../components/report-button"
 
 function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
   // One contract holds every campaign, so this is not specific to this one.
@@ -122,9 +122,10 @@ function CampaignDetailPage({ campaign }: { campaign: CampaignDetailData }) {
             disabled={!canDonate}
             className="lg:hidden"
           />
-          <Button variant={"ghost"}>
-            <FlagIcon /> Report This Campaign
-          </Button>
+          <ReportButton
+            campaignId={campaign.id}
+            fundraiserAddress={campaign.fundraiser.address}
+          />
         </div>
         {/*  */}
         <div className="hidden flex-[1.4] pt-8.5 lg:block">
