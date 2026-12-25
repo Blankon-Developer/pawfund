@@ -6,3 +6,4 @@ export {
   users,
 } from "./auth"
 export { campaigns, campaignStatusEnum } from "./campaign"
+export { donations } from "./donation"

@@ -267,7 +267,7 @@ The token is available from:
 | `GET` | `/api/campaigns/{id}` | Get an active, completed, or cancelled campaign by UUID (404 for `pending` and `failed`) | No |
 | `GET` | `/api/fundraiser/campaigns` | List the signed-in fundraiser's campaigns in every status. Query: `sortBy`, `filter` (status), `page`, `pageSize` (max 100) | Yes (fundraiser) |
 | `POST` | `/api/fundraiser/campaigns` | Save a new campaign as `pending`, before it is registered on the contract | Yes (fundraiser) |
-| `POST` | `/api/webhooks/alchemy` | Receive Pawfund contract events; makes a `pending` campaign `active` after `CampaignCreated` | Alchemy signature |
+| `POST` | `/api/webhooks/alchemy` | Receive Pawfund contract events; activates campaigns, records donations with the campaign totals, and marks campaigns as cancelled | Alchemy signature |
 | `POST` | `/api/uploads/campaign-image/presign` | Get pre-signed URL for campaign image upload | Yes (fundraiser) |
 | `POST` | `/api/register/supporter` | Register the signed-in wallet as a supporter | Yes |
 | `POST` | `/api/register/fundraiser` | Register the signed-in wallet as a fundraiser | Yes |
