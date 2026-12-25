@@ -21,7 +21,7 @@ Pawfund Web is a **Next.js 16 App Router** application written in TypeScript. It
 | State (server) | TanStack Query v5 |
 | State (client) | Zustand v5 |
 | Forms | React Hook Form + Zod v4 |
-| Wallet Connection | Reown AppKit v1 |
+| Wallet Connection | RainbowKit v2 |
 | EVM Hooks | Wagmi v2 |
 | EVM Utilities | Viem v2 |
 | Auth | SIWE / SIWX (Sign-In with Ethereum/X) |
@@ -107,7 +107,7 @@ src/components/
 ├── toggle-theme.tsx        # Dark/light mode toggle
 ├── typography/             # H1–H6 heading components for consistent type scale
 ├── provider/               # Individual provider components
-│   ├── reown.provider.tsx  # WagmiProvider + AppKit initialization
+│   ├── wallet.provider.tsx # WagmiProvider + RainbowKit modal and sign-in
 │   ├── react-query.provider.tsx
 │   ├── theme.provider.tsx
 │   └── msw.provider.tsx
@@ -164,7 +164,7 @@ src/utils/
 
 - Landing page (hero, intermezzo, overview sections)
 - Campaign listing page (`/campaigns`)
-- Wallet-based authentication via SIWE/SIWX (AppKit modal)
+- Wallet-based authentication via SIWE (RainbowKit modal)
 - JWT token persistence in cookie
 - SIWX session management in localStorage
 - ERC-20 USDC balance reading

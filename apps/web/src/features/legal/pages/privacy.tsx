@@ -89,8 +89,8 @@ function PrivacyPage() {
       <LegalSection title="7. Other services">
         <ul>
           <li>
-            <strong>Reown</strong> connects your wallet and collects usage
-            analytics of the wallet window.
+            <strong>Your wallet provider</strong>, such as MetaMask or Base
+            Account, connects your wallet under its own privacy policy.
           </li>
           <li>
             <strong>Alchemy</strong> reports the activity of the contract to us.

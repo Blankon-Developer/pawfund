@@ -3,16 +3,16 @@
 import { USDCIcon } from "@/assets/icons/usdc"
 import { USDC_ADDRESS } from "@/constants/tokens"
 import { useErc20TokenBalance } from "@/hooks/erc20-token-balance"
+import { useWalletModal } from "@/hooks/wallet-modal"
 import { cn } from "@/utils"
 import { maskAddress } from "@/utils/mask-address"
-import { useAppKit } from "@reown/appkit/react"
 import { useAccount } from "wagmi"
 import { MenuPopover } from "./menu-popover"
 import { Button } from "./shadcn-ui/button"
 import { Skeleton } from "./shadcn-ui/skeleton"
 
 export function LoginButton({ className }: { className?: string }) {
-  const { open } = useAppKit()
+  const { open, needsSignIn } = useWalletModal()
   const { address, isConnected } = useAccount()
 
   const { data: balanceData, isLoading: isBalanceLoading } =
@@ -21,7 +21,7 @@ export function LoginButton({ className }: { className?: string }) {
       tokenAddress: USDC_ADDRESS,
     })
 
-  if (isConnected) {
+  if (isConnected && !needsSignIn) {
     return (
       <MenuPopover
         trigger={
@@ -60,7 +60,7 @@ export function LoginButton({ className }: { className?: string }) {
       onClick={() => open()}
       className={cn("", className)}
     >
-      Connect Wallet
+      {needsSignIn ? "Sign In" : "Connect Wallet"}
     </Button>
   )
 }

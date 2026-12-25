@@ -5,7 +5,7 @@
 Pawfund interacts with the EVM (Ethereum Virtual Machine) using a layered stack:
 
 ```
-AppKit (UI modal, SIWE/SIWX, wallet discovery)
+RainbowKit (UI modal, SIWE, wallet discovery)
     └── Wagmi (React hooks: accounts, contracts, transactions)
             └── Viem (low-level EVM: encoding, decoding, contract calls)
 ```
@@ -21,39 +21,29 @@ AppKit (UI modal, SIWE/SIWX, wallet discovery)
 | CAIP-2 | `eip155:84532` |
 | Future | Base mainnet |
 
-Network is configured in [`src/lib/wagmi-adapter.ts`](../src/lib/wagmi-adapter.ts):
+Network is configured in [`src/lib/wagmi-config.ts`](../src/lib/wagmi-config.ts) for the browser and [`src/lib/server-wagmi-config.ts`](../src/lib/server-wagmi-config.ts) for the server.
 
-```ts
-import { baseSepolia } from '@reown/appkit/networks'
-
-export const networks = [baseSepolia]  // First element = default network
-```
-
-> **MVP:** Only Base Sepolia is enabled. To add Base mainnet later, import `base` from `@reown/appkit/networks` and add it to the array.
+> **MVP:** Only Base Sepolia is enabled. To add Base mainnet later, import `base` from `viem/chains` and add it to `chains` and `transports` in both files.
 
 ---
 
 ## Libraries
 
-### Reown AppKit (`@reown/appkit`)
+### RainbowKit (`@rainbow-me/rainbowkit`)
 
-The wallet connection layer. Provides:
-- A pre-built wallet modal (supports MetaMask, Coinbase Wallet, WalletConnect, Smart Wallet, etc.)
-- SIWE / SIWX sign-in orchestration
-- Network switching UI
-- Token balance display in modal
+The wallet connection layer. Provides the wallet, account and network windows, and the sign-in step.
 
-**Config location:** [`src/components/provider/reown.provider.tsx`](../src/components/provider/reown.provider.tsx)
+**Config location:** [`src/components/provider/wallet.provider.tsx`](../src/components/provider/wallet.provider.tsx)
 
-Key hooks from `@reown/appkit/react`:
+Open the wallet window with `useWalletModal`, not with RainbowKit's own hooks. It connects, signs in, switches the network or shows the account, whichever comes next:
+
 ```ts
-import { useAppKit, useAppKitAccount } from '@reown/appkit/react'
+import { useWalletModal } from '@/hooks/wallet-modal'
 
-const { open } = useAppKit()           // Open the wallet modal
-const { status, address } = useAppKitAccount()  // 'connected' | 'disconnected' | 'connecting'
+const { open, needsSignIn } = useWalletModal()
 ```
 
-**Reown Project ID:** `env.NEXT_PUBLIC_REOWN_PROJECT_ID` — get one at [dashboard.reown.com](https://dashboard.reown.com)
+**Sign-in:** the adapter in [`src/lib/siwe-config.ts`](../src/lib/siwe-config.ts) signs the message that the server creates. A connected wallet is not always signed in: after an account change or an expired session the header shows **Sign In**.
 
 ---
 
@@ -61,7 +51,7 @@ const { status, address } = useAppKitAccount()  // 'connected' | 'disconnected' 
 
 React hooks for EVM interactions. Wraps Viem with React Query integration.
 
-**Config:** `wagmiConfig` from [`src/lib/wagmi-adapter.ts`](../src/lib/wagmi-adapter.ts) — a `WagmiAdapter` from `@reown/appkit-adapter-wagmi`.
+**Config:** `createBrowserWagmiConfig` from [`src/lib/wagmi-config.ts`](../src/lib/wagmi-config.ts). The server creates its own config for each request, so visitors never share a wallet.
 
 **SSR support:** Uses `cookieStorage` + `createStorage` so wallet state survives SSR (initial state hydrated from cookies via `cookieToInitialState`).
 
@@ -293,10 +283,11 @@ Every flow that sends a transaction uses the helpers in [`src/lib/pawfund/transa
 
 ## Wallet Support
 
-AppKit is configured to support:
-- **Injected wallets:** MetaMask, Coinbase Wallet, any EIP-1193 provider
-- **WalletConnect:** All WalletConnect-compatible mobile/desktop wallets
-- **Smart Wallet:** Coinbase Smart Wallet (ERC-4337 account abstraction)
-- **Social login (via Reown):** Google, GitHub, Apple, X, Discord, Farcaster
+- **Browser wallets:** any extension or in-app browser that supports EIP-6963 or injects `window.ethereum`
+- **MetaMask app:** by QR code or deep link, through the MetaMask SDK
+- **Base Account:** passkey wallet, for people without a wallet
+- **Safe:** only when the site runs as a Safe App
 
-`reownAuthentication: false` disables Reown's native authentication — SIWE handles auth instead.
+WalletConnect is left out on purpose, because it needs a Reown project ID. Before adding a wallet from `@rainbow-me/rainbowkit/wallets`, check that it does not use WalletConnect: with an empty project ID it throws when the page loads. That is why `wagmi-config.ts` defines its own MetaMask wallet.
+
+`package.json` pins `qr` to 0.5.5 under `overrides`. RainbowKit 2.2.11 draws its QR codes without a border, and `qr` 0.6 and later reject that, which crashes the page. Remove the pin once RainbowKit works with a newer `qr`.

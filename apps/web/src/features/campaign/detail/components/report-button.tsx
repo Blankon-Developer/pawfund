@@ -6,6 +6,7 @@ import {
   REPORT_REASONS,
 } from "@/constants/campaign-report"
 import { useGetAuthMe } from "@/features/auth"
+import { useWalletModal } from "@/hooks/wallet-modal"
 import { useHookForm } from "@/lib/hook-form"
 import { Button } from "@/shadcn-ui/button"
 import {
@@ -20,7 +21,6 @@ import { Field, FieldError, FieldLabel } from "@/shadcn-ui/field"
 import { NativeSelect, NativeSelectOption } from "@/shadcn-ui/native-select"
 import { Spinner } from "@/shadcn-ui/spinner"
 import { Textarea } from "@/shadcn-ui/textarea"
-import { useAppKit } from "@reown/appkit/react"
 import { FlagIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -46,7 +46,7 @@ export function ReportButton({
 }: ReportButtonProps) {
   const [open, setOpen] = useState(false)
   const { data: user, isLoading, isRegistered } = useGetAuthMe()
-  const { open: openWallet } = useAppKit()
+  const { open: openWallet } = useWalletModal()
   const router = useRouter()
 
   if (user?.address.toLowerCase() === fundraiserAddress.toLowerCase()) {

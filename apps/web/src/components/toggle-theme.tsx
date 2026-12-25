@@ -1,7 +1,6 @@
 "use client"
 
 import { cn } from "@/utils/cn"
-import { useAppKitTheme } from "@reown/appkit/react"
 import { VariantProps } from "class-variance-authority"
 import { MoonIcon, SunIcon } from "lucide-react"
 import { useTheme } from "next-themes"
@@ -17,22 +16,14 @@ export function ToggleTheme({
   size?: "icon" | "icon-xs" | "icon-sm" | "icon-lg"
 }) {
   const { theme, setTheme } = useTheme()
-  const { setThemeMode } = useAppKitTheme()
 
   const [mounted, setMounted] = useState(false)
   useEffect(() => {
     function applyMounted() {
       setMounted(true)
-      setThemeMode(theme === "dark" ? "dark" : "light")
     }
     applyMounted()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  const handleThemeChange = (newTheme: "dark" | "light") => {
-    setTheme(newTheme)
-    setThemeMode(newTheme)
-  }
 
   if (!mounted)
     return (
@@ -46,7 +37,7 @@ export function ToggleTheme({
     <Button
       variant={variant}
       size={size}
-      onClick={() => handleThemeChange(theme === "light" ? "dark" : "light")}
+      onClick={() => setTheme(theme === "light" ? "dark" : "light")}
       aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
       className={className}
       suppressHydrationWarning

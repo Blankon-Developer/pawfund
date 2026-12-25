@@ -1,8 +1,7 @@
 import { AuthMeData } from "@/features/auth"
-import type { SIWESession } from "@reown/appkit-siwe"
 import { create } from "zustand"
 
-type SIWESessionExtended = SIWESession & {
+type SIWESessionExtended = Pick<AuthMeData, "address" | "chainId"> & {
   user?: Omit<AuthMeData, "address" | "chainId">
 }
 

@@ -1,10 +1,10 @@
 import { MSWProvider } from "@/components/provider/msw.provider"
 import { ReactQueryProvider } from "@/components/provider/react-query.provider"
-import {
-  ReownProvider,
-  ReownDisconnectHandler,
-} from "@/components/provider/reown.provider"
 import { ThemeProvider } from "@/components/provider/theme.provider"
+import {
+  WalletModalProvider,
+  WalletProvider,
+} from "@/components/provider/wallet.provider"
 import { Toaster } from "@/shadcn-ui/sonner"
 import { headers } from "next/headers"
 
@@ -18,16 +18,16 @@ export default async function RootProvider({
 
   return (
     <MSWProvider>
-      <ReownProvider cookies={cookies}>
+      <WalletProvider cookies={cookies}>
         <ReactQueryProvider>
-          <ReownDisconnectHandler>
+          <WalletModalProvider>
             <ThemeProvider>
               {children}
               <Toaster />
             </ThemeProvider>
-          </ReownDisconnectHandler>
+          </WalletModalProvider>
         </ReactQueryProvider>
-      </ReownProvider>
+      </WalletProvider>
     </MSWProvider>
   )
 }

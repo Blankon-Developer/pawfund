@@ -1,8 +1,8 @@
 "use client"
 
 import { useGetAuthMe } from "@/features/auth"
+import { useWalletModal } from "@/hooks/wallet-modal"
 import { useSiweSessionStore } from "@/stores/siwe-session.store"
-import { useAppKit, useDisconnect } from "@reown/appkit/react"
 import {
   ArrowRightIcon,
   HandHeartIcon,
@@ -20,6 +20,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Route } from "next"
 import { useState } from "react"
+import { useDisconnect } from "wagmi"
 import { usePathname } from "next/navigation"
 
 type MenuPopoverProps = {
@@ -42,17 +43,7 @@ export function MenuPopover({
       {trigger && (
         <PopoverTrigger asChild={asChildTrigger}>{trigger}</PopoverTrigger>
       )}
-      <PopoverContent
-        align="end"
-        className="px-2 py-2.5"
-        onInteractOutside={(e) => {
-          const target = e.target as Element | null
-
-          if (target?.nodeName === "W3M-MODAL") {
-            e.preventDefault()
-          }
-        }}
-      >
+      <PopoverContent align="end" className="px-2 py-2.5">
         {activeUser?.role?.toLowerCase() === "fundraiser" && (
           <FundraiserMenuContent onNavigate={() => setOpen(false)} />
         )}
@@ -66,7 +57,7 @@ export function MenuPopover({
 }
 
 function MyWalletButton() {
-  const { open } = useAppKit()
+  const { open } = useWalletModal()
   return (
     <Button
       onClick={() => open()}
