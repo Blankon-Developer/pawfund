@@ -95,7 +95,7 @@ export function Footer() {
                 </Link>
               )}
               <Link
-                href={"https://github.com/noverdanRain/pawfund-web"}
+                href={"https://github.com/blankon-developer/pawfund"}
                 target="_blank"
                 className="flex items-center gap-1 font-bold text-primary-foreground hover:underline"
               >
