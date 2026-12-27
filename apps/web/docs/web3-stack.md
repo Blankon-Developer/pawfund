@@ -292,4 +292,6 @@ Every flow that sends a transaction uses the helpers in [`src/lib/pawfund/transa
 
 WalletConnect is left out on purpose, because it needs a Reown project ID. Before adding a wallet from `@rainbow-me/rainbowkit/wallets`, check that it does not use WalletConnect: with an empty project ID it throws when the page loads. That is why `wagmi-config.ts` defines its own MetaMask wallet.
 
+[`base-account-wallet.ts`](../src/lib/base-account-wallet.ts) wraps the Base Account wallet, because the connector in wagmi 2 opens a popup on every page load. Remove the wrapper once wagmi is upgraded to a version that reconnects with the saved account.
+
 `package.json` pins `qr` to 0.5.5 under `overrides`. RainbowKit 2.2.11 draws its QR codes without a border, and `qr` 0.6 and later reject that, which crashes the page. Remove the pin once RainbowKit works with a newer `qr`.
