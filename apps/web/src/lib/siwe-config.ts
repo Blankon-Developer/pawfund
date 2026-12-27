@@ -6,9 +6,26 @@ import {
 } from "@/features/auth"
 import { useSiweSessionStore } from "@/stores/siwe-session.store"
 import { createAuthenticationAdapter } from "@rainbow-me/rainbowkit"
+import { isUserDisconnecting } from "./auth-status"
 import { authedQueryKey, queryClient } from "./react-query"
 
 const authMeKey = useGetAuthMe.getQueryOptions().queryKey
+
+/** Ends the session, here and on the server. */
+async function signOut() {
+  if (!queryClient.getQueryData(authMeKey)) return
+
+  useSiweSessionStore.getState().removeSession()
+  queryClient.setQueryData(authMeKey, null)
+
+  try {
+    await logout()
+    // Only now, or the refetch would still find the old session.
+    queryClient.invalidateQueries({ queryKey: authedQueryKey() })
+  } catch (error) {
+    console.error("Error signing out:", error)
+  }
+}
 
 const siweAdapter = createAuthenticationAdapter<string>({
   // The server puts the nonce in the message, but it needs the address, which
@@ -42,20 +59,12 @@ const siweAdapter = createAuthenticationAdapter<string>({
     }
   },
   signOut: async () => {
-    // RainbowKit also calls this when nobody is signed in.
-    if (!queryClient.getQueryData(authMeKey)) return
-
-    useSiweSessionStore.getState().removeSession()
-    queryClient.setQueryData(authMeKey, null)
-
-    try {
-      await logout()
-      // Only now, or the refetch would still find the old session.
-      queryClient.invalidateQueries({ queryKey: authedQueryKey() })
-    } catch (error) {
-      console.error("Error signing out:", error)
-    }
+    // RainbowKit calls this whenever the wallet goes away. A wallet that locks
+    // itself, as Brave Wallet does after a few minutes, reports no accounts and
+    // looks disconnected too, so only follow a disconnect that the user asked
+    // for. `WalletModalProvider` handles a change to another wallet.
+    if (isUserDisconnecting(queryClient)) await signOut()
   },
 })
 
-export { siweAdapter }
+export { signOut, siweAdapter }

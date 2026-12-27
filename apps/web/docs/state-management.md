@@ -51,7 +51,7 @@ useJWTStore.getState().clearToken()
 **Lifecycle:**
 - Set: after successful `POST /auth/verify` (inside `siwxConfig.addSession`)
 - Refreshed: when `getSessions` validates the session via `GET /auth/me`
-- Cleared: when wallet disconnects (`signOut` in `src/lib/siwe-config.ts`)
+- Cleared: when the user disconnects or logs out, or another wallet connects (`signOut` in `src/lib/siwe-config.ts`)
 
 ---
 

@@ -5,7 +5,7 @@ import "@rainbow-me/rainbowkit/styles.css"
 import { useGetAuthMe } from "@/features/auth"
 import { getAuthStatus, isOtherWallet } from "@/lib/auth-status"
 import { createServerWagmiConfig } from "@/lib/server-wagmi-config"
-import { siweAdapter } from "@/lib/siwe-config"
+import { signOut, siweAdapter } from "@/lib/siwe-config"
 import { createBrowserWagmiConfig } from "@/lib/wagmi-config"
 import {
   cssStringFromTheme,
@@ -55,15 +55,12 @@ function WalletModalProvider({ children }: { children: React.ReactNode }) {
   const { address, status } = useAccount()
   const { data: user, isPending } = useGetAuthMe()
 
-  // RainbowKit signs out when the wallet changes while the page is open. This
-  // covers a wallet that is gone or different when the page loads.
+  // A wallet that is gone keeps its session, because it may only be locked.
   const isStale =
-    !!user &&
-    (status === "disconnected" ||
-      (status === "connected" && isOtherWallet(user.address, address)))
+    status === "connected" && isOtherWallet(user?.address, address)
 
   useEffect(() => {
-    if (isStale) void siweAdapter.signOut()
+    if (isStale) void signOut()
   }, [isStale])
 
   return (

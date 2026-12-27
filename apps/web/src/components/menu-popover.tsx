@@ -2,6 +2,7 @@
 
 import { useGetAuthMe } from "@/features/auth"
 import { useWalletModal } from "@/hooks/wallet-modal"
+import { signOut } from "@/lib/siwe-config"
 import { useSiweSessionStore } from "@/stores/siwe-session.store"
 import {
   ArrowRightIcon,
@@ -71,9 +72,14 @@ function MyWalletButton() {
 }
 
 function LogoutButton() {
-  const { disconnect } = useDisconnect()
-  const handleLogout = () => {
-    disconnect()
+  const { connectors, disconnectAsync } = useDisconnect()
+  const handleLogout = async () => {
+    // The session can outlive the connection, such as while the wallet is locked.
+    void signOut()
+    // One wallet can be connected twice: by its own name and as browser wallet.
+    for (const connector of connectors) {
+      await disconnectAsync({ connector }).catch(console.error)
+    }
   }
   return (
     <Button

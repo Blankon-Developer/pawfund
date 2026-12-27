@@ -1,4 +1,5 @@
 import type { AuthenticationStatus } from "@rainbow-me/rainbowkit"
+import type { QueryClient } from "@tanstack/react-query"
 
 type AuthStatusParams = {
   isPending: boolean
@@ -16,6 +17,12 @@ export function isOtherWallet(
     !!walletAddress &&
     sessionAddress.toLowerCase() !== walletAddress.toLowerCase()
   )
+}
+
+/** Whether a disconnect button, also one of RainbowKit, is being handled. */
+export function isUserDisconnecting(queryClient: QueryClient) {
+  // The key of wagmi's `useDisconnect`.
+  return queryClient.isMutating({ mutationKey: ["disconnect"] }) > 0
 }
 
 /** The sign-in status of the connected wallet. */

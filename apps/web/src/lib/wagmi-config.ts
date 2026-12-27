@@ -1,10 +1,7 @@
+import { baseAccountWallet } from "@/lib/base-account-wallet"
 import { env } from "@/lib/env"
 import { connectorsForWallets, type Wallet } from "@rainbow-me/rainbowkit"
-import {
-  baseAccount,
-  injectedWallet,
-  safeWallet,
-} from "@rainbow-me/rainbowkit/wallets"
+import { injectedWallet, safeWallet } from "@rainbow-me/rainbowkit/wallets"
 import { cookieStorage, createStorage } from "@wagmi/core"
 import { baseSepolia } from "viem/chains"
 import { createConfig, createConnector, http, type Config } from "wagmi"
@@ -73,7 +70,12 @@ export function createBrowserWagmiConfig(): Config {
       [
         {
           groupName: "Popular",
-          wallets: [metaMaskWallet, baseAccount, safeWallet, browserWallet],
+          wallets: [
+            metaMaskWallet,
+            baseAccountWallet,
+            safeWallet,
+            browserWallet,
+          ],
         },
       ],
       {
