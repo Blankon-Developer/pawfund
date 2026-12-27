@@ -2,10 +2,12 @@
 
 import { USDCIcon } from "@/assets/icons/usdc"
 import { USDC_ADDRESS } from "@/constants/tokens"
+import { useGetAuthMe } from "@/features/auth"
 import { useErc20TokenBalance } from "@/hooks/erc20-token-balance"
 import { useWalletModal } from "@/hooks/wallet-modal"
 import { cn } from "@/utils"
 import { maskAddress } from "@/utils/mask-address"
+import type { Address } from "viem"
 import { useAccount } from "wagmi"
 import { MenuPopover } from "./menu-popover"
 import { Button } from "./shadcn-ui/button"
@@ -13,15 +15,18 @@ import { Skeleton } from "./shadcn-ui/skeleton"
 
 export function LoginButton({ className }: { className?: string }) {
   const { open, needsSignIn } = useWalletModal()
-  const { address, isConnected } = useAccount()
+  const { address: walletAddress } = useAccount()
+  const { data: user } = useGetAuthMe()
+  // A locked wallet is not connected, but its owner is still signed in.
+  const address = walletAddress ?? (user?.address as Address | undefined)
 
   const { data: balanceData, isLoading: isBalanceLoading } =
     useErc20TokenBalance({
-      balanceOf: address as `0x${string}`,
+      balanceOf: address as Address,
       tokenAddress: USDC_ADDRESS,
     })
 
-  if (isConnected && !needsSignIn) {
+  if (address && !needsSignIn) {
     return (
       <MenuPopover
         trigger={
@@ -45,7 +50,7 @@ export function LoginButton({ className }: { className?: string }) {
             )}
 
             <span className="rounded-full p-1 px-2 shadow-xs sm:bg-gray-100 sm:ring-1 sm:ring-background dark:sm:bg-neutral-900/90 dark:sm:ring-background/70">
-              {maskAddress(address!).toUpperCase()}
+              {maskAddress(address).toUpperCase()}
             </span>
           </Button>
         }

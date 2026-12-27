@@ -45,6 +45,8 @@ const { open, needsSignIn } = useWalletModal()
 
 **Sign-in:** the adapter in [`src/lib/siwe-config.ts`](../src/lib/siwe-config.ts) signs the message that the server creates. A connected wallet is not always signed in: after an account change or an expired session the header shows **Sign In**.
 
+**Sign-out:** the session ends when the user disconnects or logs out, and when another wallet connects. It does not end when the wallet goes away by itself: a locked wallet reports no accounts, which wagmi treats as a disconnect. A signed-in user can therefore have no connected wallet, so check the wallet with `useAccount` before a transaction.
+
 ---
 
 ### Wagmi (`wagmi`)
